@@ -1,5 +1,6 @@
 import { createCore } from "./core";
 import { createRenderer } from "./ui";
+import { trackScreenSide } from "./ui/widget/placement";
 import { loadSettings, parseSettings } from "./settings";
 import { call, onEvent, emitEvent } from "./ipc";
 import type { Settings } from "./types";
@@ -22,6 +23,8 @@ async function main() {
 
   const renderer = createRenderer(root, core, settings, { preview: false });
   renderer.setEditMode(!settings.window.locked);
+  // Text hugs the screen edge the widget sits nearest (when display.followScreenSide is on).
+  void trackScreenSide((side) => renderer.setScreenSide(side));
 
   let fullscreen = false;
   let hidden: boolean | null = null;

@@ -5,8 +5,14 @@ import type { DesktopBackdrop } from "../../types";
  * Paints a snapshot of the real desktop behind the preview at 1:1 desktop scale, positioned so
  * the patch behind the widget sits behind the preview stage. Near the screen edges the position
  * is clamped so the snapshot always covers the preview instead of leaving an empty band.
+ * `onShot` receives every fresh snapshot (the widget rect on it tells which side of the screen it is on).
  */
-export function mountWallpaper(backdrop: HTMLElement, preview: HTMLElement, stage: HTMLElement): void {
+export function mountWallpaper(
+  backdrop: HTMLElement,
+  preview: HTMLElement,
+  stage: HTMLElement,
+  onShot?: (shot: DesktopBackdrop) => void,
+): void {
   if (!inTauri) return;
   let shot: DesktopBackdrop | null = null;
   let busy = false;
@@ -38,6 +44,7 @@ export function mountWallpaper(backdrop: HTMLElement, preview: HTMLElement, stag
         shot = next;
         backdrop.style.backgroundImage = `url("${next.dataUrl}")`;
         layout();
+        onShot?.(next);
       }
     } catch {
       // Capture unavailable: the neutral backdrop stays.

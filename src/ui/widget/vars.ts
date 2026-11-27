@@ -1,4 +1,4 @@
-import type { Easing, Settings } from "../../types";
+import type { Align, Easing, Settings } from "../../types";
 
 const EASING: Record<Easing, string> = {
   linear: "linear",
@@ -22,8 +22,16 @@ export function hexA(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a.toFixed(3)})`;
 }
 
+/** Values the renderer resolves from runtime state (screen side, song mood) rather than settings alone. */
+export interface VarsView {
+  /** Effective alignment, see effectiveAlign(). */
+  align: Align;
+  /** Effective font family, see effectiveFontFamily(). */
+  family: string;
+}
+
 /** Maps settings to the CSS custom properties consumed by widget.css. Pure. */
-export function computeVars(s: Settings, accent: string | null): Record<string, string> {
+export function computeVars(s: Settings, accent: string | null, view: VarsView): Record<string, string> {
   const c = s.colors;
   const useAccent = c.useAlbumAccent && accent !== null;
   const active = useAccent && accent ? accent : c.active;
@@ -35,8 +43,8 @@ export function computeVars(s: Settings, accent: string | null): Record<string, 
   if (c.shadow.enabled) {
     shadows.push(`${c.shadow.offsetX}px ${c.shadow.offsetY}px ${c.shadow.blurPx}px ${hexA(c.shadow.color, c.shadow.opacity)}`);
   }
-  const align = s.display.align;
-  const family = s.font.family.replace(/["\\]/g, "");
+  const align = view.align;
+  const family = view.family.replace(/["\\]/g, "");
   return {
     "--lw-font": `"${family}", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif`,
     "--lw-weight": String(s.font.weight),

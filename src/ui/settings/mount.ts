@@ -1,7 +1,8 @@
 import { createDemoCore, createMirrorCore } from "../../core";
 import { inTauri, onEvent } from "../../ipc";
 import { loadSettings, parseSettings, saveSettings } from "../../settings";
-import type { LyricsCore, Settings } from "../../types";
+import type { LyricsCore, ScreenSide, Settings } from "../../types";
+import { classifySide, trackScreenSide } from "../widget/placement";
 import { createRenderer } from "../widget/renderer";
 import { accountSection, presetsSection } from "./sections/account-presets";
 import { behaviorSection, motionSection } from "./sections/motion-behavior";
@@ -68,7 +69,6 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
   const caption = h("div", "preview-caption", captionLabel, captionTime);
   const frame = h("div", "preview-frame", stageHost, caption);
   const preview = h("div", "preview", backdrop, frame);
-  mountWallpaper(backdrop, preview, stageHost);
 
   const content = h("div", "controls-inner", null);
   const scroller = h("div", "controls", content);
@@ -142,6 +142,33 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
   let previewCore: LyricsCore = mirror;
   const renderer = createRenderer(stageHost, previewCore, s, { preview: true });
 
+  // Side the real widget sits on, mirrored by the preview. Exact source: the widget window's own
+  // monitor (trackScreenSide by label). Fallback: the widget rect on the desktop snapshot, which spans
+  // the virtual desktop, so it is only an approximation on multi-monitor setups.
+  const forcedSide = devSide();
+  let previewSide: ScreenSide | null = null;
+  let sideFromWindow = false;
+  const showSide = (next: ScreenSide) => {
+    previewSide = next;
+    renderer.setScreenSide(next);
+  };
+  mountWallpaper(backdrop, preview, stageHost, (shot) => {
+    if (forcedSide || sideFromWindow) return;
+    const w = shot.widget;
+    showSide(classifySide(w.x + w.w / 2, 0, shot.desktop.w, previewSide));
+  });
+  if (forcedSide) {
+    showSide(forcedSide);
+  } else {
+    void trackScreenSide(
+      (next) => {
+        sideFromWindow = true;
+        showSide(next);
+      },
+      { label: "widget" },
+    );
+  }
+
   function syncPreview(): void {
     const useMirror = mirror.getSnapshot().playback.track !== null;
     const next: LyricsCore = useMirror ? mirror : demo;
@@ -176,10 +203,18 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
   });
 }
 
+/** Dev only: `settings.html#side=right` pins the preview's screen side for visual checks. */
+function devSide(): ScreenSide | null {
+  if (!import.meta.env.DEV || location.hash.length < 2) return null;
+  const v = new URLSearchParams(location.hash.slice(1)).get("side");
+  return v === "left" || v === "center" || v === "right" ? v : null;
+}
+
 /** Dev only: `settings.html#display.mode=kinetic&font.sizePx=40` overrides settings for visual checks. */
 function devOverrides(s: Settings): Settings {
   if (!import.meta.env.DEV || location.hash.length < 2) return s;
   for (const [path, raw] of new URLSearchParams(location.hash.slice(1))) {
+    if (path === "side") continue; // see devSide()
     const keys = path.split(".");
     let obj = s as unknown as Record<string, unknown>;
     for (const k of keys.slice(0, -1)) obj = obj[k] as Record<string, unknown>;

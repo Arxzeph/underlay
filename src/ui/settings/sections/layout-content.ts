@@ -10,7 +10,7 @@ function rowIf(ctx: Ctx, label: string, control: HTMLElement, when?: (s: Setting
   return r;
 }
 
-/** Layout section: display mode, scroll window size, alignment, inactive scale. */
+/** Layout section: display mode, scroll window size, screen-side following, alignment, inactive scale. */
 export function layoutSection(ctx: Ctx): HTMLElement {
   const s = ctx.get();
   const d = s.display;
@@ -48,6 +48,13 @@ export function layoutSection(ctx: Ctx): HTMLElement {
     ),
     rowIf(
       ctx,
+      "Follow screen side",
+      toggle(d.followScreenSide, "follow screen side", (v) => ctx.commit((x) => (x.display.followScreenSide = v))),
+      undefined,
+      "Text aligns toward the nearest screen edge",
+    ),
+    rowIf(
+      ctx,
       "Alignment",
       segmented<Settings["display"]["align"]>(
         d.align,
@@ -59,6 +66,8 @@ export function layoutSection(ctx: Ctx): HTMLElement {
         (v) => ctx.commit((x) => (x.display.align = v)),
         "alignment",
       ),
+      (x) => !x.display.followScreenSide,
+      "Used when Follow screen side is off",
     ),
     rowIf(
       ctx,

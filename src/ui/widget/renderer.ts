@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { inTauri } from "../../ipc";
-import type { LyricLine, Lyrics, LyricsCore, Settings, WidgetRenderer } from "../../types";
+import { effectiveAlign, effectiveFontFamily } from "../../settings";
+import type { Align, LyricLine, Lyrics, LyricsCore, Mood, ScreenSide, Settings, WidgetRenderer } from "../../types";
 import { computeVars } from "./vars";
 
 type Kind = "lines" | "disconnected" | "instrumental" | "fallback" | "empty";
@@ -24,6 +25,12 @@ interface LineStyle {
 }
 
 const LOADING_GRACE_MS = 800;
+/** Per-phase duration of the opacity dip used to hide a re-alignment (screen side change). */
+const XF_SIDE_MS = 90;
+/** Per-phase duration of the crossfade used for a mood font swap. */
+const XF_FONT_MS = 160;
+/** Longest a font swap waits for the new face to load before fading back in anyway. */
+const FONT_WAIT_MS = 600;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -48,8 +55,15 @@ function fillPlain(holder: HTMLElement, line: LyricLine): void {
 
 function subLine(text: string): HTMLDivElement {
   const node = el("div", "lw-sub");
+  // Each line resolves its own base direction (Urdu, Arabic, Hebrew...); alignment stays explicit in CSS.
+  node.dir = "auto";
   node.textContent = text;
   return node;
+}
+
+/** CSS font shorthand used to preload a family before swapping to it. */
+function fontSpec(s: Settings, family: string): string {
+  return `${s.font.italic ? "italic " : ""}${s.font.weight} ${s.font.sizePx}px "${family.replace(/["\\]/g, "")}"`;
 }
 
 function needsSpace(prev: string, next: string): boolean {
@@ -85,6 +99,17 @@ export function createRenderer(
   let editMode = false;
   let destroyed = false;
   let raf = 0;
+  // Rendered vs. latest-reported screen side and mood. They differ only while a crossfade is fading
+  // out, so a settings tick mid-fade cannot swap the composition before the stage is invisible.
+  let side: ScreenSide | null = null;
+  let wantSide: ScreenSide | null = null;
+  let mood: Mood = snap.mood;
+  let wantMood: Mood = snap.mood;
+  // Crossfade state: "out" = fading to 0 (swaps queued), "in" = fading back.
+  let xfPhase: "idle" | "out" | "in" = "idle";
+  let xfSwaps: Array<() => void> = [];
+  let xfWaits: Array<Promise<unknown>> = [];
+  let xfTimer: ReturnType<typeof setTimeout> | undefined;
 
   /* ---------------- DOM ---------------- */
   const wrap = el("div", "lw-root");
@@ -92,6 +117,7 @@ export function createRenderer(
   const track = el("div", "lw-track");
   const stateBox = el("div", "lw-state-box");
   const stateTitle = el("div", "lw-state");
+  stateTitle.dir = "auto";
   const stateSub = el("div", "lw-state-sub");
   stateBox.append(stateTitle, stateSub);
   stage.append(track, stateBox);
@@ -100,6 +126,8 @@ export function createRenderer(
   const art = el("img", "lw-art");
   art.alt = "";
   const metaText = el("div", "lw-meta-text");
+  metaText.dir = "auto";
+  // DOM order is art, text; right alignment mirrors it in CSS (row-reverse) so the art hugs the edge.
   meta.append(art, metaText);
 
   const bar = el("div", "lw-bar");
@@ -117,12 +145,13 @@ export function createRenderer(
 
   /* ---------------- settings -> CSS ---------------- */
   function applySettingsVars(): void {
-    const vars = computeVars(s, snap.accent);
+    const align: Align = effectiveAlign(s, side);
+    const vars = computeVars(s, snap.accent, { align, family: effectiveFontFamily(s, mood) });
     for (const k of Object.keys(vars)) wrap.style.setProperty(k, vars[k]!);
     wrap.dataset.mode = s.display.mode;
-    wrap.dataset.align = s.display.align;
-    meta.dataset.align = s.display.align;
-    stateBox.style.textAlign = s.display.align;
+    wrap.dataset.align = align;
+    meta.dataset.align = align;
+    stateBox.style.textAlign = align;
     bar.style.display = s.content.progressBar ? "" : "none";
     if (s.display.mode === "single") track.style.transform = "";
     snapTrack = true;
@@ -130,10 +159,90 @@ export function createRenderer(
     needApply = true;
   }
 
+  /* ---------------- crossfade (side / mood font swaps) ---------------- */
+  /** Whether a swap is worth hiding: something is on screen and motion is on. */
+  function fadeWorthwhile(): boolean {
+    return s.animation.enabled && !wrap.classList.contains("lw-hidden") && lastKind !== "" && lastKind !== "empty";
+  }
+
+  /**
+   * Fades stage + meta + bar to 0 over `ms`, runs `swap` (after `ready` settles, capped), then fades back.
+   * Requests arriving while fading out join the same dip; later ones start a new dip from wherever the
+   * fade-in got to. Runs `swap` immediately when nothing visible would change.
+   */
+  function crossfade(ms: number, swap: () => void, ready?: Promise<unknown>): void {
+    if (!fadeWorthwhile()) {
+      swap();
+      return;
+    }
+    xfSwaps.push(swap);
+    if (ready) xfWaits.push(ready);
+    if (xfPhase === "out") return;
+    xfPhase = "out";
+    clearTimeout(xfTimer);
+    wrap.style.setProperty("--lw-xf", `${ms}ms`);
+    wrap.classList.add("lw-xf", "lw-xf-out");
+    xfTimer = setTimeout(() => void dip(ms), ms);
+  }
+
+  async function dip(ms: number): Promise<void> {
+    const waits = xfWaits;
+    xfWaits = [];
+    if (waits.length > 0) {
+      await Promise.race([Promise.allSettled(waits), new Promise((r) => setTimeout(r, FONT_WAIT_MS))]);
+    }
+    if (destroyed) return;
+    const swaps = xfSwaps;
+    xfSwaps = [];
+    for (const f of swaps) f();
+    xfPhase = "in";
+    wrap.classList.remove("lw-xf-out");
+    xfTimer = setTimeout(() => {
+      xfPhase = "idle";
+      wrap.classList.remove("lw-xf");
+    }, ms);
+  }
+
+  /** Brings the rendered side in line with the reported one (dip when the alignment actually changes). */
+  function syncSide(): void {
+    if (wantSide === side) return;
+    const first = side === null;
+    const changes = effectiveAlign(s, wantSide) !== effectiveAlign(s, side);
+    const swap = () => {
+      side = wantSide;
+      applySettingsVars();
+    };
+    if (!changes) side = wantSide;
+    else if (first) swap();
+    else crossfade(XF_SIDE_MS, swap);
+  }
+
+  /** Brings the rendered mood in line with the core's (crossfade when the font family changes). */
+  function syncMood(): void {
+    if (wantMood === mood) return;
+    const nextFamily = effectiveFontFamily(s, wantMood);
+    if (nextFamily === effectiveFontFamily(s, mood)) {
+      mood = wantMood;
+      return;
+    }
+    // The family change re-wraps lines; applySettingsVars sets needApply so offsets are re-measured.
+    const ready = document.fonts.load(fontSpec(s, nextFamily)).catch(() => null);
+    crossfade(
+      XF_FONT_MS,
+      () => {
+        mood = wantMood;
+        applySettingsVars();
+      },
+      ready,
+    );
+  }
+
   /* ---------------- lines ---------------- */
   function makeLine(line: LyricLine): LineView {
     const node = el("div", "lw-line");
     const textEl = el("span", "lw-text");
+    // Base direction per line, so RTL lyrics shape and order correctly whatever the alignment.
+    textEl.dir = "auto";
     fillPlain(textEl, line);
     node.append(textEl);
     if (s.content.translation && line.translation) node.append(subLine(line.translation));
@@ -330,6 +439,10 @@ export function createRenderer(
       rebuild(lyricsRef);
     }
     if (snap.accent !== prevAccent) applySettingsVars();
+    if (snap.mood !== wantMood) {
+      wantMood = snap.mood;
+      syncMood();
+    }
     if (snap.lyrics.status === "loading" && prevStatus !== "loading") loadingSince = performance.now();
     if (snap.lyrics.status !== "loading") loadingSince = 0;
     refreshMeta();
@@ -337,7 +450,14 @@ export function createRenderer(
 
   function subscribe(c: LyricsCore): void {
     unsubs.forEach((u) => u());
-    unsubs = [c.on("auth", refresh), c.on("playback", refresh), c.on("track", refresh), c.on("lyrics", refresh), c.on("accent", refresh)];
+    unsubs = [
+      c.on("auth", refresh),
+      c.on("playback", refresh),
+      c.on("track", refresh),
+      c.on("lyrics", refresh),
+      c.on("accent", refresh),
+      c.on("mood", refresh),
+    ];
   }
 
   /* ---------------- frame loop ---------------- */
@@ -419,6 +539,11 @@ export function createRenderer(
   void document.fonts.ready.then(() => {
     needApply = true;
   });
+  // Mood fonts may finish loading after the swap (wait cap hit); re-measure when any face lands.
+  const onFontsLoaded = () => {
+    needApply = true;
+  };
+  document.fonts.addEventListener("loadingdone", onFontsLoaded);
   subscribe(curCore);
   applySettingsVars();
   refresh();
@@ -445,8 +570,9 @@ export function createRenderer(
     setHidden(hidden: boolean): void {
       wrap.classList.toggle("lw-hidden", hidden);
     },
-    setScreenSide(): void {
-      // Implemented by the screen-side work.
+    setScreenSide(next: ScreenSide): void {
+      wantSide = next;
+      syncSide();
     },
     setEditMode(on: boolean): void {
       editMode = on;
@@ -455,6 +581,8 @@ export function createRenderer(
     destroy(): void {
       destroyed = true;
       cancelAnimationFrame(raf);
+      clearTimeout(xfTimer);
+      document.fonts.removeEventListener("loadingdone", onFontsLoaded);
       ro.disconnect();
       unsubs.forEach((u) => u());
       unsubs = [];

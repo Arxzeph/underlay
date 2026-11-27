@@ -32,6 +32,8 @@ body.widget-body #app {
   opacity: var(--lw-opacity);
   text-shadow: var(--lw-shadow);
   -webkit-text-stroke: var(--lw-stroke);
+  /* Single-weight faces (Anton, Instrument Serif) must not be faux-bolded. */
+  font-synthesis: none;
   transition: opacity 400ms ease, visibility 0s linear 0s;
 }
 
@@ -54,6 +56,20 @@ body.widget-body #app {
 
 .lw-root.lw-dim .lw-stage {
   opacity: 0.35;
+}
+
+/* Crossfade around a re-alignment or mood font swap: lw-xf holds the short duration for both
+   phases, lw-xf-out drives the dip. The edit outline is deliberately not faded. */
+.lw-root.lw-xf .lw-stage,
+.lw-root.lw-xf .lw-meta,
+.lw-root.lw-xf .lw-bar {
+  transition: opacity var(--lw-xf, 160ms) ease;
+}
+
+.lw-root.lw-xf-out .lw-stage,
+.lw-root.lw-xf-out .lw-meta,
+.lw-root.lw-xf-out .lw-bar {
+  opacity: 0;
 }
 
 .lw-track {
@@ -82,7 +98,10 @@ body.widget-body #app {
     color var(--lw-dur) var(--lw-ease);
 }
 
+/* Block so dir="auto" gives each line its own bidi paragraph. text-align is inherited from the line and
+   is always physical (left / right / center), so RTL text never flips the chosen alignment. */
 .lw-text {
+  display: block;
   white-space: pre-wrap;
 }
 
@@ -142,6 +161,15 @@ body.widget-body #app {
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
+}
+
+/* Right-to-left words fill from their right edge. */
+.lw-text:dir(rtl) .lw-word.lw-fill {
+  background-image: linear-gradient(
+    270deg,
+    var(--lw-active) calc(var(--p, 0) * 100% - 4%),
+    var(--lw-inactive) calc(var(--p, 0) * 100% + 4%)
+  );
 }
 
 @keyframes lw-word-in {
@@ -233,8 +261,13 @@ body.widget-body #app {
   justify-content: center;
 }
 
+/* Mirrored for right alignment: art hugs the right edge, the label sits before it. */
 .lw-meta[data-align="right"] {
-  justify-content: flex-end;
+  flex-direction: row-reverse;
+}
+
+.lw-meta[data-align="right"] .lw-meta-text {
+  text-align: right;
 }
 
 .lw-meta-text {
@@ -271,6 +304,10 @@ body.widget-body #app {
   transform: scaleX(0);
 }
 
+.lw-root[data-align="right"] .lw-bar-fill {
+  transform-origin: 100% 50%;
+}
+
 .lw-edit {
   position: absolute;
   inset: 0;
@@ -294,6 +331,11 @@ body.widget-body #app {
   letter-spacing: 0;
   color: rgba(255, 255, 255, 0.6);
   pointer-events: none;
+}
+
+.lw-root[data-align="right"] .lw-edit-hint {
+  left: auto;
+  right: 10px;
 }
 
 .lw-grip {
