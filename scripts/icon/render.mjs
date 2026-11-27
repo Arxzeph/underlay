@@ -4,8 +4,10 @@
 //   node scripts/icon/render.mjs --preview    also writes scripts/icon/preview.png (small-size contact sheet)
 //   node scripts/icon/render.mjs --one <in.svg> <size> <out.png>    ad hoc render
 //
-// After changing app.svg: render, then `npx tauri icon src-tauri/icons/source.png`, then render again
-// (the CLI does not touch tray.png, but re-rendering keeps it authoritative), then `--preview` to check.
+// After changing app.svg (and app-24.svg to match): render, run `npx tauri icon src-tauri/icons/source.png`,
+// then render again. The second run replaces icon.ico's 16/32/48 px entries with direct vector renders and the
+// 24 px entry (the taskbar size at 100 % scale) with the hand-hinted app-24.svg, since the CLI's resample of
+// the 1024 px bitmap blurs them; it also re-asserts tray.png. Add `--preview` to check the small sizes.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -66,8 +68,10 @@ async function openBrowser() {
   const { frameTree } = await send("Page.getFrameTree");
   const frameId = frameTree.frame.id;
 
-  /** Renders an HTML document at exactly w x h CSS px (DPR 1) and returns PNG bytes. */
+  /** Renders an HTML document at exactly w x h CSS px (DPR 1; h "auto" = content height) and returns PNG bytes. */
   async function shoot(html, w, h) {
+    const auto = h === "auto";
+    if (auto) h = 100;
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await send("Page.setDocumentContent", { frameId, html });
     await send("Runtime.evaluate", {
@@ -76,6 +80,15 @@ async function openBrowser() {
         .then(() => (window.__ready ? window.__ready() : 0))
         .then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))`,
     });
+    if (auto) {
+      const { result } = await send("Runtime.evaluate", { expression: "document.body.scrollHeight" });
+      h = Math.ceil(result.value);
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+      await send("Runtime.evaluate", {
+        awaitPromise: true,
+        expression: "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))",
+      });
+    }
     const { data } = await send("Page.captureScreenshot", {
       format: "png",
       clip: { x: 0, y: 0, width: w, height: h, scale: 1 },
@@ -122,6 +135,38 @@ function icoImages(path) {
   return out.sort((a, b) => a.px - b.px);
 }
 
+/** writeFileSync with a few retries: Windows occasionally holds a just-read file open for a moment. */
+async function write(path, data) {
+  for (let i = 0; ; i++) {
+    try {
+      return writeFileSync(path, data);
+    } catch (e) {
+      if (i >= 5) throw e;
+      await sleep(250);
+    }
+  }
+}
+
+/** Replaces the PNG entry of the given pixel size inside an .ico file, rebuilding the directory offsets. */
+function icoReplace(buf, px, png) {
+  const count = buf.readUInt16LE(4);
+  const entries = [];
+  for (let i = 0; i < count; i++) {
+    const e = 6 + i * 16;
+    const size = buf.readUInt32LE(e + 8);
+    const offset = buf.readUInt32LE(e + 12);
+    const w = buf[e] || 256;
+    entries.push({ head: Buffer.from(buf.subarray(e, e + 16)), data: w === px ? png : buf.subarray(offset, offset + size) });
+  }
+  let offset = 6 + count * 16;
+  for (const en of entries) {
+    en.head.writeUInt32LE(en.data.length, 8);
+    en.head.writeUInt32LE(offset, 12);
+    offset += en.data.length;
+  }
+  return Buffer.concat([buf.subarray(0, 6), ...entries.map((e) => e.head), ...entries.map((e) => e.data)]);
+}
+
 const uri = (png) => `data:image/png;base64,${png.toString("base64")}`;
 
 /** Builds the contact sheet: app icon and tray icon at taskbar sizes on dark and light grounds. */
@@ -139,6 +184,7 @@ async function preview(b) {
     { name: "dark", bg: "#1f1f1f", fg: "#cfcfcf" },
     { name: "light", bg: "#f3f3f3", fg: "#333" },
   ];
+  const zoom = (px) => ({ 16: 6, 20: 5, 24: 4, 32: 3 })[px] ?? 2;
   const cell = (src, px, zoom, extra = "") =>
     `<figure><div class="pair"><img src="${src}" width="${px}" height="${px}" ${extra}>` +
     `<img class="z" src="${src}" width="${px}" height="${px}" style="width:${px * zoom}px;height:${px * zoom}px" ${extra}></div>` +
@@ -146,17 +192,17 @@ async function preview(b) {
   // Tray: Windows receives the 32 px bitmap and scales it to 16/20 px itself; mimic with a canvas resample.
   const trayCell = (px) =>
     px === 32
-      ? cell(tray32, 32, 4)
+      ? cell(tray32, 32, zoom(32))
       : `<figure><div class="pair"><canvas data-px="${px}" width="${px}" height="${px}"></canvas>` +
-        `<canvas class="z" data-px="${px}" width="${px}" height="${px}" style="width:${px * 4}px;height:${px * 4}px"></canvas></div>` +
+        `<canvas class="z" data-px="${px}" width="${px}" height="${px}" style="width:${px * zoom(px)}px;height:${px * zoom(px)}px"></canvas></div>` +
         `<figcaption>${px}px (scaled from 32)</figcaption></figure>`;
 
   const section = (g) => `
     <section style="background:${g.bg};color:${g.fg}">
-      <h2>App icon · ${g.name} (#${g.bg.slice(1)})</h2>
+      <h2>App icon, app.svg rendered directly · ${g.name} (#${g.bg.slice(1)})</h2>
       <div class="row"><figure><img src="${big}" width="128" height="128"><figcaption>128px</figcaption></figure>
-        ${appSizes.map((s) => cell(app[s], s, s <= 24 ? 6 : 4)).join("")}</div>
-      ${ico.length ? `<h2>icon.ico as shipped (tauri icon resample)</h2><div class="row">${ico.map((i) => cell(uri(i.data), i.px, i.px <= 24 ? 6 : 4)).join("")}</div>` : ""}
+        ${appSizes.map((s) => cell(app[s], s, zoom(s))).join("")}</div>
+      ${ico.length ? `<h2>icon.ico as shipped (24 px from app-24.svg)</h2><div class="row">${ico.map((i) => cell(uri(i.data), i.px, zoom(i.px))).join("")}</div>` : ""}
       <h2>Tray icon</h2>
       <div class="row">${[16, 20, 32].map(trayCell).join("")}</div>
     </section>`;
@@ -184,7 +230,7 @@ async function preview(b) {
       }
     };
   </script></body></html>`;
-  return b.shoot(html, 1520, 720);
+  return b.shoot(html, 1520, "auto");
 }
 
 const args = process.argv.slice(2);
@@ -192,14 +238,28 @@ const b = await openBrowser();
 try {
   if (args[0] === "--one") {
     const [, input, size, out] = args;
-    writeFileSync(out, await b.svg(readFileSync(input, "utf8"), +size));
+    await write(out, await b.svg(readFileSync(input, "utf8"), +size));
     console.log("wrote", out);
   } else {
-    writeFileSync(join(icons, "source.png"), await b.svg(readFileSync(join(here, "app.svg"), "utf8"), 1024));
-    writeFileSync(join(icons, "tray.png"), await b.svg(readFileSync(join(here, "tray.svg"), "utf8"), 32));
+    await write(join(icons, "source.png"), await b.svg(readFileSync(join(here, "app.svg"), "utf8"), 1024));
+    await write(join(icons, "tray.png"), await b.svg(readFileSync(join(here, "tray.svg"), "utf8"), 32));
     console.log("wrote src-tauri/icons/source.png (1024) and src-tauri/icons/tray.png (32)");
+    const icoPath = join(icons, "icon.ico");
+    if (existsSync(icoPath)) {
+      // Small entries come straight from the vectors: the grid-aligned SVG rasterizes crisper than the CLI's
+      // resample of the 1024 px bitmap, and 24 px gets its own hinted master.
+      const have = new Set(icoImages(icoPath).map((i) => i.px));
+      let ico = readFileSync(icoPath);
+      const appSvg = readFileSync(join(here, "app.svg"), "utf8");
+      const app24 = readFileSync(join(here, "app-24.svg"), "utf8");
+      for (const px of [16, 24, 32, 48].filter((p) => have.has(p))) {
+        ico = icoReplace(ico, px, await b.svg(px === 24 ? app24 : appSvg, px));
+      }
+      await write(icoPath, ico);
+      console.log("replaced the 16/24/32/48 px entries of src-tauri/icons/icon.ico with direct SVG renders");
+    }
     if (args.includes("--preview")) {
-      writeFileSync(join(here, "preview.png"), await preview(b));
+      await write(join(here, "preview.png"), await preview(b));
       console.log("wrote scripts/icon/preview.png");
     }
   }

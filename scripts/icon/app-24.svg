@@ -1,0 +1,22 @@
+<!--
+  Hand-hinted 24x24 master of app.svg. Windows draws the taskbar button from the 24 px icon.ico entry at
+  100 % scale, where app.svg's 64-unit module lands on half pixels and the lines blur; this copy puts every
+  edge on a whole pixel. render.mjs swaps it into icon.ico after `tauri icon`.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <defs>
+    <clipPath id="tile"><rect width="24" height="24" rx="5.25"/></clipPath>
+    <clipPath id="plate"><rect x="14" y="-8" width="18" height="23" rx="2.25"/></clipPath>
+    <g id="lines-under">
+      <rect x="4" y="4" width="14" height="3" rx="1.5" fill="#86878a"/>
+      <rect x="4" y="10" width="16" height="3" rx="1.5" fill="#d9a35f"/>
+    </g>
+  </defs>
+  <rect width="24" height="24" rx="5.25" fill="#16171a"/>
+  <g clip-path="url(#tile)">
+    <use href="#lines-under"/>
+    <rect x="4" y="16" width="11" height="3" rx="1.5" fill="#86878a"/>
+    <rect x="14" y="-8" width="18" height="23" rx="2.25" fill="#303236"/>
+    <g clip-path="url(#plate)" opacity="0.38"><use href="#lines-under"/></g>
+  </g>
+</svg>

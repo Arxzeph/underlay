@@ -1,0 +1,32 @@
+<!--
+  Underlay app icon. 1024 grid, every edge on a 64 px module (= 1 px at 16x16, 2 px at 32x32).
+  Three lyric lines sit on the desktop (the graphite tile). A window plate slides in from the top-right
+  corner and covers part of them; where they pass beneath it they stay faintly visible. The active line
+  is the only amber element.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="224"/></clipPath>
+    <clipPath id="plate"><rect x="576" y="-320" width="768" height="960" rx="96"/></clipPath>
+    <g id="lines-under">
+      <rect x="192" y="192" width="576" height="128" rx="64" fill="#86878a"/>
+      <rect x="192" y="448" width="640" height="128" rx="64" fill="#d9a35f"/>
+    </g>
+  </defs>
+
+  <!-- desktop -->
+  <rect width="1024" height="1024" rx="224" fill="#16171a"/>
+
+  <g clip-path="url(#tile)">
+    <!-- lyric lines: previous, active (amber), next -->
+    <use href="#lines-under"/>
+    <rect x="192" y="704" width="448" height="128" rx="64" fill="#86878a"/>
+
+    <!-- a window, lying over the lyrics -->
+    <rect x="576" y="-320" width="768" height="960" rx="96" fill="#303236"/>
+    <g clip-path="url(#plate)" opacity="0.38"><use href="#lines-under"/></g>
+  </g>
+
+  <!-- hairline rim so the tile holds its edge on a dark taskbar at large sizes -->
+  <rect x="8" y="8" width="1008" height="1008" rx="216" fill="none" stroke="#2a2b2f" stroke-width="16"/>
+</svg>

@@ -1,0 +1,23 @@
+<!--
+  Underlay tray icon, drawn for 32x32 (Windows scales it to 16/20 px at 100-125 % DPI; every edge is on a
+  2 px grid so the 16 px result stays crisp). Same composition as app.svg, with brighter lines and a
+  visible rim: a dark tile carries the mark on both light and dark taskbars, which a white glyph cannot.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <defs>
+    <clipPath id="tile"><rect width="32" height="32" rx="7"/></clipPath>
+    <clipPath id="plate"><rect x="18" y="-10" width="24" height="30" rx="3"/></clipPath>
+    <g id="lines-under">
+      <rect x="6" y="6" width="18" height="4" rx="2" fill="#c6c7c9"/>
+      <rect x="6" y="14" width="20" height="4" rx="2" fill="#d9a35f"/>
+    </g>
+  </defs>
+  <rect width="32" height="32" rx="7" fill="#16171a"/>
+  <g clip-path="url(#tile)">
+    <use href="#lines-under"/>
+    <rect x="6" y="22" width="14" height="4" rx="2" fill="#c6c7c9"/>
+    <rect x="18" y="-10" width="24" height="30" rx="3" fill="#3e4046"/>
+    <g clip-path="url(#plate)" opacity="0.42"><use href="#lines-under"/></g>
+  </g>
+  <rect x="0.5" y="0.5" width="31" height="31" rx="6.5" fill="none" stroke="#4a4b51" stroke-width="1"/>
+</svg>
