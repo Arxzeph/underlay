@@ -169,8 +169,10 @@ pub fn restore_widget(app: &AppHandle) {
         }
     }
 
-    if let Err(e) = window.set_always_on_bottom(true) {
-        eprintln!("set_always_on_bottom: {e}");
+    // Z-order (bottom, lifted during Show Desktop) is owned by desktop_pin, not Tauri.
+    match window.hwnd() {
+        Ok(hwnd) => crate::desktop_pin::start(hwnd.0 as isize),
+        Err(e) => eprintln!("widget hwnd: {e}"),
     }
 }
 

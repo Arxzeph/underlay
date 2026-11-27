@@ -1,5 +1,6 @@
 mod auth;
 mod cache;
+mod desktop_pin;
 mod fonts;
 mod fullscreen;
 mod paths;
