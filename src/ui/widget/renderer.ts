@@ -374,7 +374,10 @@ export function createRenderer(
         if (v.words) updateWords(v, f.positionMs);
       }
       if (s.display.mode !== "single") {
-        const target = synced && c >= 0 && c < lines.length ? stage.clientHeight / 2 - (lines[c]!.top + lines[c]!.height / 2) : 0;
+        // Before the first line, center line 0 (shown dimmed as "next").
+        const ci = synced ? Math.min(Math.max(c, 0), lines.length - 1) : 0;
+        const anchor = lines[ci];
+        const target = anchor ? stage.clientHeight / 2 - (anchor.top + anchor.height / 2) : 0;
         if (snapTrack || !s.animation.enabled) {
           trackY = target;
           snapTrack = false;
@@ -382,7 +385,7 @@ export function createRenderer(
           const tau = Math.max(60, s.animation.durationMs / 3);
           trackY += (target - trackY) * (1 - Math.exp(-dt / tau));
         }
-        if (Math.abs(trackY - writtenY) > 0.05) {
+        if (!(Math.abs(trackY - writtenY) <= 0.05)) {
           writtenY = trackY;
           track.style.transform = `translate3d(0, ${trackY.toFixed(2)}px, 0)`;
         }
@@ -408,6 +411,14 @@ export function createRenderer(
   });
 
   /* ---------------- bootstrap ---------------- */
+  // Line wrapping (and therefore cached offsets) changes with stage width and font loading.
+  const ro = new ResizeObserver(() => {
+    needApply = true;
+  });
+  ro.observe(stage);
+  void document.fonts.ready.then(() => {
+    needApply = true;
+  });
   subscribe(curCore);
   applySettingsVars();
   refresh();
@@ -441,6 +452,7 @@ export function createRenderer(
     destroy(): void {
       destroyed = true;
       cancelAnimationFrame(raf);
+      ro.disconnect();
       unsubs.forEach((u) => u());
       unsubs = [];
       wrap.remove();

@@ -110,8 +110,8 @@ body.settings-body input {
 
 .preview-caption {
   position: absolute;
-  left: var(--s-3);
-  bottom: var(--s-2);
+  right: var(--s-4);
+  top: var(--s-3);
   font-size: var(--t-11);
   color: var(--fg-3);
   font-variant-numeric: tabular-nums;
@@ -703,4 +703,10 @@ body.settings-body input {
 
 .subhead + .preset-list {
   margin-top: var(--s-1);
+}
+
+.offset-buttons .btn {
+  height: 24px;
+  padding: 0 var(--s-2);
+  font-size: var(--t-11);
 }

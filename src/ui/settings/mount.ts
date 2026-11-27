@@ -1,5 +1,5 @@
 import { createDemoCore, createMirrorCore } from "../../core";
-import { onEvent } from "../../ipc";
+import { inTauri, onEvent } from "../../ipc";
 import { loadSettings, parseSettings, saveSettings } from "../../settings";
 import type { LyricsCore, Settings } from "../../types";
 import { createRenderer } from "../widget/renderer";
@@ -34,7 +34,7 @@ interface Rule {
 
 /** Mounts the whole settings window: nav, live preview, controls. */
 export async function mountSettings(root: HTMLElement): Promise<void> {
-  let s: Settings = await loadSettings();
+  let s: Settings = devOverrides(await loadSettings());
   const mirror = createMirrorCore();
   const demo = createDemoCore();
   mirror.start();
@@ -142,7 +142,11 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
   setInterval(syncPreview, 2000);
   syncPreview();
 
+  renderControls();
+  setActive(SECTIONS[0]!.id);
+
   /* ---------- external changes (tray toggles etc.) ---------- */
+  if (!inTauri) return;
   await onEvent("settings://changed", (json) => {
     const incoming = parseSettings(json);
     const key = JSON.stringify(incoming);
@@ -152,7 +156,18 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
     renderer.setSettings(s);
     renderControls();
   });
+}
 
-  renderControls();
-  setActive(SECTIONS[0]!.id);
+/** Dev only: `settings.html#display.mode=kinetic&font.sizePx=40` overrides settings for visual checks. */
+function devOverrides(s: Settings): Settings {
+  if (!import.meta.env.DEV || location.hash.length < 2) return s;
+  for (const [path, raw] of new URLSearchParams(location.hash.slice(1))) {
+    const keys = path.split(".");
+    let obj = s as unknown as Record<string, unknown>;
+    for (const k of keys.slice(0, -1)) obj = obj[k] as Record<string, unknown>;
+    const last = keys[keys.length - 1]!;
+    const cur = obj[last];
+    obj[last] = typeof cur === "number" ? Number(raw) : typeof cur === "boolean" ? raw === "true" : raw;
+  }
+  return s;
 }

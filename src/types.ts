@@ -250,7 +250,7 @@ export interface AppEvents {
   "system://fullscreen": boolean;
   /** Rust -> all windows after login/logout/refresh failure. */
   "auth://changed": { loggedIn: boolean };
-  /** Widget window -> all windows, ~4 Hz plus on every change. Used by createMirrorCore(). */
+  /** Widget window -> all windows, 1 Hz plus on every change. Used by createMirrorCore(). */
   "core://snapshot": CoreSnapshot & { /** Date.now() when emitted, for cross-window interpolation. */ wallClock: number };
 }
 

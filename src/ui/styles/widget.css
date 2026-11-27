@@ -57,10 +57,13 @@ body.widget-body #app {
 }
 
 .lw-track {
+  /* Anchored at the stage top so line offsetTop values are relative to the track itself. */
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   display: flex;
   flex-direction: column;
-  width: 100%;
-  flex: 0 0 auto;
   will-change: transform;
 }
 
@@ -98,7 +101,7 @@ body.widget-body #app {
 
 /* Single mode: lines are stacked absolutely around the stage centre. */
 .lw-root[data-mode="single"] .lw-track {
-  position: relative;
+  top: 50%;
   height: 0;
 }
 

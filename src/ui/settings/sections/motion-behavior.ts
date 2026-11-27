@@ -113,7 +113,7 @@ export function behaviorSection(ctx: Ctx): HTMLElement {
       "Click-through",
       toggle(s.window.clickThrough, "click-through", (v) => ctx.commit((x) => (x.window.clickThrough = v))),
       undefined,
-      "Click-through on: the widget can't be dragged",
+      "Mouse passes through to the desktop while the widget is locked",
     ),
   );
 }
