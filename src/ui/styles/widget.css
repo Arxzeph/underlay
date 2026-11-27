@@ -1,0 +1,330 @@
+/* Widget window only. Scoped so the settings window (which bundles the same CSS) is unaffected. */
+:root:has(body.widget-body),
+body.widget-body {
+  background: transparent;
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+  height: 100%;
+}
+
+body.widget-body #app {
+  position: fixed;
+  inset: 0;
+}
+
+.lw-root {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: var(--lw-font);
+  font-weight: var(--lw-weight);
+  font-style: var(--lw-style);
+  font-size: var(--lw-size);
+  letter-spacing: var(--lw-ls);
+  line-height: var(--lw-lh);
+  color: var(--lw-active);
+  opacity: var(--lw-opacity);
+  text-shadow: var(--lw-shadow);
+  -webkit-text-stroke: var(--lw-stroke);
+  transition: opacity 400ms ease, visibility 0s linear 0s;
+}
+
+.lw-root.lw-hidden {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 400ms ease, visibility 0s linear 400ms;
+}
+
+.lw-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  transition: opacity 300ms ease;
+}
+
+.lw-root.lw-dim .lw-stage {
+  opacity: 0.35;
+}
+
+.lw-track {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  flex: 0 0 auto;
+  will-change: transform;
+}
+
+.lw-line {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.18em 0;
+  text-align: var(--lw-align);
+  overflow-wrap: anywhere;
+  transform-origin: var(--lw-origin);
+  transition:
+    transform var(--lw-dur) var(--lw-ease),
+    opacity var(--lw-dur) var(--lw-ease),
+    filter var(--lw-dur) var(--lw-ease),
+    color var(--lw-dur) var(--lw-ease);
+}
+
+.lw-text {
+  white-space: pre-wrap;
+}
+
+.lw-line.lw-active {
+  color: var(--lw-active);
+}
+
+.lw-line.lw-next {
+  color: var(--lw-next);
+}
+
+.lw-line.lw-inactive,
+.lw-line.lw-static {
+  color: var(--lw-inactive);
+}
+
+/* Single mode: lines are stacked absolutely around the stage centre. */
+.lw-root[data-mode="single"] .lw-track {
+  position: relative;
+  height: 0;
+}
+
+.lw-root[data-mode="single"] .lw-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+}
+
+.lw-sub {
+  display: block;
+  font-size: calc(var(--lw-size) * 0.55);
+  font-weight: 500;
+  font-style: normal;
+  letter-spacing: 0;
+  line-height: 1.3;
+  color: var(--lw-inactive);
+  opacity: 0.85;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  padding-top: 0.15em;
+}
+
+.lw-word {
+  display: inline-block;
+  white-space: pre;
+  animation: lw-word-in var(--lw-dur) var(--lw-ease) both;
+}
+
+.lw-word.lw-fill {
+  background-image: linear-gradient(
+    90deg,
+    var(--lw-active) calc(var(--p, 0) * 100% - 4%),
+    var(--lw-inactive) calc(var(--p, 0) * 100% + 4%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+@keyframes lw-word-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.15em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.lw-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  height: 0.6em;
+  vertical-align: middle;
+}
+
+.lw-dots i {
+  display: block;
+  width: 0.3em;
+  height: 0.3em;
+  border-radius: 50%;
+  background: var(--lw-inactive);
+  opacity: 0.3;
+  animation: lw-dot 1.6s infinite ease-in-out;
+}
+
+.lw-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.lw-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes lw-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 0.85;
+  }
+}
+
+.lw-state-box {
+  display: flex;
+  flex-direction: column;
+}
+
+.lw-state {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--lw-inactive);
+  opacity: 0.85;
+}
+
+.lw-state.lw-state-active {
+  color: var(--lw-active);
+  opacity: 1;
+}
+
+.lw-state-sub {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--lw-inactive);
+  opacity: 0.6;
+}
+
+.lw-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  min-width: 0;
+  font-family: var(--lw-font);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lw-active);
+  opacity: 0.6;
+}
+
+.lw-meta[data-align="center"] {
+  justify-content: center;
+}
+
+.lw-meta[data-align="right"] {
+  justify-content: flex-end;
+}
+
+.lw-meta-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lw-art {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.lw-bar {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 12px;
+  height: 1.5px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.lw-bar-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--lw-active);
+  opacity: 0.5;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+.lw-edit {
+  position: absolute;
+  inset: 0;
+  display: none;
+  box-sizing: border-box;
+  border: 1px dashed rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.lw-edit.lw-on {
+  display: block;
+}
+
+.lw-edit-hint {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0;
+  color: rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+
+.lw-grip {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 14px;
+  height: 14px;
+  display: none;
+  cursor: nwse-resize;
+  pointer-events: auto;
+}
+
+.lw-edit.lw-on .lw-grip {
+  display: block;
+}
+
+.lw-grip::before,
+.lw-grip::after {
+  content: "";
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.5);
+  transform-origin: right bottom;
+  transform: rotate(-45deg);
+}
+
+.lw-grip::before {
+  width: 10px;
+}
+
+.lw-grip::after {
+  width: 5px;
+  bottom: 5px;
+}
