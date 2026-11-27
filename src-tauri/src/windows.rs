@@ -22,6 +22,8 @@ pub struct WidgetFlags {
     pub hidden: AtomicBool,
     /// clickThrough from settings.
     pub click_through: AtomicBool,
+    /// window.locked from settings. Unlocked widgets always take the mouse so they can be dragged.
+    pub unlocked: AtomicBool,
     /// Debounce generation for window-state saves.
     generation: AtomicU64,
 }
@@ -127,8 +129,8 @@ pub fn restore_widget(app: &AppHandle) {
         eprintln!("restore_widget: widget window missing");
         return;
     };
-    let (_locked, click_through) = settings::read_window_flags(app);
-    set_click_through(app, click_through);
+    let (locked, click_through) = settings::read_window_flags(app);
+    set_window_flags(app, locked, click_through);
 
     let state = load_state(app);
     let monitors = window.available_monitors().unwrap_or_else(|e| {
@@ -175,10 +177,12 @@ pub fn restore_widget(app: &AppHandle) {
     }
 }
 
-/// Applies the effective ignore-cursor-events state: clickThrough OR hidden.
+/// Applies the effective ignore-cursor-events state: (clickThrough AND locked) OR hidden.
 fn apply_effective_ignore(app: &AppHandle) {
     let flags = app.state::<WidgetFlags>();
-    let ignore = flags.click_through.load(Ordering::SeqCst) || flags.hidden.load(Ordering::SeqCst);
+    let ignore = (flags.click_through.load(Ordering::SeqCst)
+        && !flags.unlocked.load(Ordering::SeqCst))
+        || flags.hidden.load(Ordering::SeqCst);
     if let Some(window) = app.get_webview_window("widget") {
         if let Err(e) = window.set_ignore_cursor_events(ignore) {
             eprintln!("set_ignore_cursor_events: {e}");
@@ -186,11 +190,11 @@ fn apply_effective_ignore(app: &AppHandle) {
     }
 }
 
-/// Records the clickThrough setting and re-applies the widget's cursor-event mode.
-pub fn set_click_through(app: &AppHandle, click_through: bool) {
-    app.state::<WidgetFlags>()
-        .click_through
-        .store(click_through, Ordering::SeqCst);
+/// Records the window flags from settings and re-applies the widget's cursor-event mode.
+pub fn set_window_flags(app: &AppHandle, locked: bool, click_through: bool) {
+    let flags = app.state::<WidgetFlags>();
+    flags.click_through.store(click_through, Ordering::SeqCst);
+    flags.unlocked.store(!locked, Ordering::SeqCst);
     apply_effective_ignore(app);
 }
 
@@ -255,7 +259,9 @@ pub fn open_settings(app: AppHandle) -> Result<(), String> {
 /// Marks the widget content hidden or visible; hidden widgets ignore cursor events.
 #[tauri::command]
 pub fn widget_set_hidden(app: AppHandle, hidden: bool) -> Result<(), String> {
-    app.state::<WidgetFlags>().hidden.store(hidden, Ordering::SeqCst);
+    app.state::<WidgetFlags>()
+        .hidden
+        .store(hidden, Ordering::SeqCst);
     apply_effective_ignore(&app);
     Ok(())
 }

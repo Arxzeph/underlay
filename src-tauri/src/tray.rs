@@ -79,10 +79,16 @@ pub fn sync_checks(app: &AppHandle, locked: bool, click_through: bool) {
     let Some(items) = app.try_state::<TrayItems>() else {
         return;
     };
-    log_err("tray lock check", items.lock.set_checked(locked).map_err(|e| e.to_string()));
+    log_err(
+        "tray lock check",
+        items.lock.set_checked(locked).map_err(|e| e.to_string()),
+    );
     log_err(
         "tray click-through check",
-        items.click_through.set_checked(click_through).map_err(|e| e.to_string()),
+        items
+            .click_through
+            .set_checked(click_through)
+            .map_err(|e| e.to_string()),
     );
 }
 

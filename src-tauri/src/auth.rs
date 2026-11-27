@@ -101,7 +101,10 @@ fn delete_tokens(app: &AppHandle) -> Result<(), String> {
 }
 
 fn emit_auth(app: &AppHandle, logged_in: bool) {
-    if let Err(e) = app.emit("auth://changed", serde_json::json!({ "loggedIn": logged_in })) {
+    if let Err(e) = app.emit(
+        "auth://changed",
+        serde_json::json!({ "loggedIn": logged_in }),
+    ) {
         eprintln!("emit auth://changed: {e}");
     }
 }
@@ -187,7 +190,12 @@ async fn read_request_head(stream: &mut TcpStream) -> std::io::Result<String> {
     };
     match tokio::time::timeout(REQUEST_HEAD_TIMEOUT, read_loop).await {
         Ok(r) => r?,
-        Err(_) => return Err(std::io::Error::new(ErrorKind::TimedOut, "request head timed out")),
+        Err(_) => {
+            return Err(std::io::Error::new(
+                ErrorKind::TimedOut,
+                "request head timed out",
+            ))
+        }
     }
     Ok(String::from_utf8_lossy(&buf[..len]).into_owned())
 }
@@ -262,7 +270,12 @@ async fn wait_for_callback(listener: &TcpListener, expected_state: &str) -> Resu
                 return Ok(code);
             }
             None => {
-                respond(&mut stream, "400 Bad Request", &callback_page("Login failed: no code.")).await;
+                respond(
+                    &mut stream,
+                    "400 Bad Request",
+                    &callback_page("Login failed: no code."),
+                )
+                .await;
                 return Err("callback did not include an authorization code".into());
             }
         }
@@ -301,7 +314,10 @@ async fn exchange_code(client_id: &str, code: &str, verifier: &str) -> Result<To
 }
 
 /// Refreshes the access token. Ok(None) means the refresh token was rejected (400/401).
-async fn refresh_access_token(client_id: &str, refresh_token: &str) -> Result<Option<Tokens>, String> {
+async fn refresh_access_token(
+    client_id: &str,
+    refresh_token: &str,
+) -> Result<Option<Tokens>, String> {
     let client = reqwest::Client::new();
     let resp = client
         .post(TOKEN_URL)

@@ -27,8 +27,11 @@ pub async fn preset_export(
     let Some(file) = picked else {
         return Ok(None);
     };
-    let path = file.into_path().map_err(|e| format!("invalid save path: {e}"))?;
-    fs::write(&path, json.as_bytes()).map_err(|e| format!("write preset {}: {e}", path.display()))?;
+    let path = file
+        .into_path()
+        .map_err(|e| format!("invalid save path: {e}"))?;
+    fs::write(&path, json.as_bytes())
+        .map_err(|e| format!("write preset {}: {e}", path.display()))?;
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
@@ -48,7 +51,10 @@ pub async fn preset_import(app: AppHandle) -> Result<Option<String>, String> {
     let Some(file) = picked else {
         return Ok(None);
     };
-    let path = file.into_path().map_err(|e| format!("invalid open path: {e}"))?;
-    let text = fs::read_to_string(&path).map_err(|e| format!("read preset {}: {e}", path.display()))?;
+    let path = file
+        .into_path()
+        .map_err(|e| format!("invalid open path: {e}"))?;
+    let text =
+        fs::read_to_string(&path).map_err(|e| format!("read preset {}: {e}", path.display()))?;
     Ok(Some(text))
 }

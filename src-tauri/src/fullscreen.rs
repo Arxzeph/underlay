@@ -76,7 +76,10 @@ mod imp {
                 return false;
             }
             let m = info.rcMonitor;
-            rect.left <= m.left && rect.top <= m.top && rect.right >= m.right && rect.bottom >= m.bottom
+            rect.left <= m.left
+                && rect.top <= m.top
+                && rect.right >= m.right
+                && rect.bottom >= m.bottom
         }
     }
 }
@@ -100,7 +103,7 @@ pub fn start(app: AppHandle) {
                 let now = imp::is_fullscreen();
                 // Re-emit periodically so a window that registered late still converges.
                 ticks = ticks.wrapping_add(1);
-                if last != Some(now) || ticks % 8 == 0 {
+                if last != Some(now) || ticks.is_multiple_of(8) {
                     last = Some(now);
                     if let Err(e) = app.emit("system://fullscreen", now) {
                         eprintln!("emit system://fullscreen: {e}");

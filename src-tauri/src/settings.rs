@@ -58,7 +58,10 @@ pub fn read_window_flags(app: &AppHandle) -> (bool, bool) {
         }
     };
     match raw.as_deref().map(serde_json::from_str::<Value>) {
-        Some(Ok(v)) => (window_flag(&v, "locked", true), window_flag(&v, "clickThrough", true)),
+        Some(Ok(v)) => (
+            window_flag(&v, "locked", true),
+            window_flag(&v, "clickThrough", true),
+        ),
         Some(Err(e)) => {
             eprintln!("settings: invalid JSON, using defaults: {e}");
             (true, true)
@@ -69,7 +72,8 @@ pub fn read_window_flags(app: &AppHandle) -> (bool, bool) {
 
 /// Validates, persists atomically, applies window flags and tray checks, and broadcasts the change.
 pub fn save(app: &AppHandle, json: &str) -> Result<(), String> {
-    let value: Value = serde_json::from_str(json).map_err(|e| format!("invalid settings JSON: {e}"))?;
+    let value: Value =
+        serde_json::from_str(json).map_err(|e| format!("invalid settings JSON: {e}"))?;
     if !value.is_object() {
         return Err("settings must be a JSON object".into());
     }
@@ -81,7 +85,7 @@ pub fn save(app: &AppHandle, json: &str) -> Result<(), String> {
         write_atomic(&settings_path(app)?, json.as_bytes())?;
     }
 
-    crate::windows::set_click_through(app, click_through);
+    crate::windows::set_window_flags(app, locked, click_through);
     crate::tray::sync_checks(app, locked, click_through);
     if let Err(e) = app.emit("settings://changed", json.to_string()) {
         eprintln!("emit settings://changed: {e}");
