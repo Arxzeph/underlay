@@ -50,10 +50,14 @@ export function slider(o: SliderOpts): SliderHandle {
   const fmt = (v: number) => String(Number(v.toFixed(dec)));
 
   function paint(v: number): void {
-    const p = (v - o.min) / (o.max - o.min);
-    const off = `calc((100% - 12px) * ${p.toFixed(4)})`;
-    fill.style.width = off;
-    thumb.style.left = off;
+    const span = o.max - o.min;
+    const p = (v - o.min) / span;
+    // Ranges that cross zero fill outward from zero, so a centered value reads as "none".
+    const z = o.min < 0 && o.max > 0 ? -o.min / span : 0;
+    const at = (q: number) => `calc((100% - 12px) * ${q.toFixed(4)} + 6px)`;
+    fill.style.left = at(Math.min(p, z));
+    fill.style.width = `calc((100% - 12px) * ${Math.abs(p - z).toFixed(4)})`;
+    thumb.style.left = `calc((100% - 12px) * ${p.toFixed(4)})`;
   }
 
   function set(v: number): void {

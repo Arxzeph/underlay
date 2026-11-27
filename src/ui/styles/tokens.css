@@ -1,31 +1,42 @@
 :root {
-  --bg: #0e0f11;
-  --surface: #15161a;
-  --raised: #1c1d22;
-  --line: rgba(255, 255, 255, 0.07);
-  --fg: #ecebe7;
-  --fg-2: #a3a5ab;
-  --fg-3: #6c6f76;
+  /* Graphite ramp, a hair cool: the settings window should disappear next to the wallpaper. */
+  --bg: #0f1011;
+  --surface: #16171a;
+  --raised: #1e1f23;
+  --line: rgba(237, 237, 237, 0.08);
+  --line-strong: rgba(237, 237, 237, 0.14);
+  --fg: #ededec;
+  --fg-2: #a3a4a8;
+  --fg-3: #85868c;
+
+  /* One accent, from lamp light. Only: focus, active nav, primary action. */
   --accent: #d9a35f;
   --accent-dim: rgba(217, 163, 95, 0.5);
-  --line-strong: rgba(255, 255, 255, 0.12);
 
-  --radius-control: 6px;
-  --radius-panel: 10px;
+  --radius-small: 6px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
 
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
   --s-4: 16px;
+  --s-5: 20px;
   --s-6: 24px;
   --s-8: 32px;
   --s-12: 48px;
 
-  --t-11: 11px;
+  --t-12: 12px;
   --t-13: 13px;
   --t-15: 15px;
   --t-20: 20px;
 
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
   --num: tabular-nums;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+
+  --column: 720px;
 }

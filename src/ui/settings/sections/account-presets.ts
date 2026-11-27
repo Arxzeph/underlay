@@ -30,7 +30,7 @@ function statusLabel(snap: CoreSnapshot): string {
 export function accountSection(ctx: Ctx): HTMLElement {
   const statusEl = h("span", "status-value", "");
   const errorEl = h("div", "status-error", "");
-  const actions = h("div", "account-actions");
+  const actions = h("div", "account-buttons");
   const core = ctx.mirror;
 
   const paint = () => {
@@ -66,8 +66,7 @@ export function accountSection(ctx: Ctx): HTMLElement {
   });
   paint();
 
-  const statusRow = row("Spotify", h("div", "status", statusEl), undefined);
-  return section("account", "Account", statusRow, row("Connection", actions), errorEl);
+  return section("account", "Account", row("Spotify", h("div", "account-actions", statusEl, actions)), errorEl);
 }
 
 /** Presets section: export / import, built-in looks, reset to defaults with inline confirm. */

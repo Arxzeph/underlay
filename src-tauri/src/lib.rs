@@ -6,6 +6,7 @@ mod paths;
 mod presets;
 mod settings;
 mod tray;
+mod wallpaper;
 mod windows;
 
 use tauri::WindowEvent;
@@ -39,6 +40,7 @@ pub fn run() {
             windows::widget_set_hidden,
             presets::preset_export,
             presets::preset_import,
+            wallpaper::desktop_backdrop,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

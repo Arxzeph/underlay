@@ -91,7 +91,13 @@ export function behaviorSection(ctx: Ctx): HTMLElement {
     "div",
     "offset-control",
     offset.el,
-    h("div", "offset-buttons", button("-100", "secondary", () => nudge(-100)), button("+100", "secondary", () => nudge(100)), button("Reset", "secondary", () => nudge(-ctx.get().behavior.offsetMs))),
+    h(
+      "div",
+      "offset-buttons",
+      button("−100", "secondary", () => nudge(-100)),
+      button("+100", "secondary", () => nudge(100)),
+      button("Reset", "secondary", () => nudge(-ctx.get().behavior.offsetMs)),
+    ),
   );
   return section(
     "behavior",

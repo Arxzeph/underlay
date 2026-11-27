@@ -241,6 +241,27 @@ export interface Commands {
   preset_export: [{ json: string; suggestedName: string }, string | null];
   /** Opens a native open dialog, returns file contents or null if cancelled. */
   preset_import: [Record<string, never>, string | null];
+
+  /**
+   * Snapshot of the desktop layer (wallpaper + icons, no app windows) as a JPEG data URL, with the
+   * widget's rect on it. Works for live wallpaper engines too. Null when capture is unavailable.
+   */
+  desktop_backdrop: [Record<string, never>, DesktopBackdrop | null];
+}
+
+export interface LogicalRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface DesktopBackdrop {
+  dataUrl: string;
+  /** Captured desktop rect, logical px. */
+  desktop: LogicalRect;
+  /** Widget rect relative to the captured desktop's top-left, logical px. */
+  widget: LogicalRect;
 }
 
 export interface AppEvents {

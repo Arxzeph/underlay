@@ -9,6 +9,17 @@ import { contentSection, layoutSection } from "./sections/layout-content";
 import { colorSection, textSection } from "./sections/text-color";
 import type { Ctx } from "./context";
 import { h } from "./dom";
+import { mountWallpaper } from "./wallpaper";
+
+/** LRC-style timecode: [mm:ss.cc]. */
+function timecode(ms: number): string {
+  const t = Math.max(0, Math.floor(ms / 10));
+  const cs = t % 100;
+  const sec = Math.floor(t / 100) % 60;
+  const min = Math.floor(t / 6000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `[${p(min)}:${p(sec)}.${p(cs)}]`;
+}
 
 interface SectionDef {
   id: string;
@@ -40,7 +51,7 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
   mirror.start();
 
   /* ---------- shell ---------- */
-  const nav = h("nav", "nav");
+  const nav = h("nav", "nav", h("div", "wordmark", "Lyric"));
   const navButtons = SECTIONS.map((def) => {
     const b = h("button", "nav-item", def.label);
     b.type = "button";
@@ -52,8 +63,12 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
 
   const backdrop = h("div", "backdrop", null);
   const stageHost = h("div", "preview-stage", null);
-  const caption = h("div", "preview-caption", "Sample");
-  const preview = h("div", "preview", backdrop, stageHost, caption);
+  const captionLabel = h("span", "preview-label", "Sample");
+  const captionTime = h("span", "preview-time", timecode(0));
+  const caption = h("div", "preview-caption", captionLabel, captionTime);
+  const frame = h("div", "preview-frame", stageHost, caption);
+  const preview = h("div", "preview", backdrop, frame);
+  mountWallpaper(backdrop, preview, stageHost);
 
   const content = h("div", "controls-inner", null);
   const scroller = h("div", "controls", content);
@@ -137,9 +152,12 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
       renderer.setCore(next);
     }
     const title = next.getSnapshot().playback.track?.title;
-    caption.textContent = next === mirror && title ? `Live · ${title}` : "Sample";
+    captionLabel.textContent = next === mirror && title ? `Live · ${title}` : "Sample";
   }
   setInterval(syncPreview, 2000);
+  setInterval(() => {
+    captionTime.textContent = timecode(previewCore.getFrame().positionMs);
+  }, 100);
   syncPreview();
 
   renderControls();

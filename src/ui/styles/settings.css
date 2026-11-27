@@ -47,6 +47,17 @@ body.settings-body input {
   background: var(--bg);
 }
 
+.wordmark {
+  height: 32px;
+  padding: 0 var(--s-3);
+  margin-bottom: var(--s-4);
+  display: flex;
+  align-items: center;
+  font-size: var(--t-15);
+  font-weight: 500;
+  color: var(--fg);
+}
+
 .nav-item {
   position: relative;
   height: 32px;
@@ -58,6 +69,7 @@ body.settings-body input {
   text-align: left;
   font-size: var(--t-13);
   cursor: pointer;
+  transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
 }
 
 .nav-item:hover {
@@ -66,6 +78,7 @@ body.settings-body input {
 
 .nav-item.is-active {
   color: var(--fg);
+  background: var(--surface);
 }
 
 .nav-item.is-active::before {
@@ -98,9 +111,18 @@ body.settings-body input {
 .backdrop {
   position: absolute;
   inset: 0;
-  background:
-    repeating-linear-gradient(-62deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 9px),
-    linear-gradient(180deg, #12171d 0%, #0b0e12 100%);
+  background-color: #0b0c0e;
+  background-repeat: no-repeat;
+}
+
+/* Same width as the controls column, so the preview and the controls share one edge. */
+.preview-frame {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: min(100%, var(--column));
+  transform: translateX(-50%);
 }
 
 .preview-stage {
@@ -110,11 +132,29 @@ body.settings-body input {
 
 .preview-caption {
   position: absolute;
-  right: var(--s-4);
-  top: var(--s-3);
-  font-size: var(--t-11);
-  color: var(--fg-3);
+  right: var(--s-6);
+  top: var(--s-4);
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--radius-small);
+  background: rgba(10, 11, 12, 0.72);
+  font-size: var(--t-12);
+  color: var(--fg-2);
+}
+
+.preview-label {
+  max-width: 240px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.preview-time {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  color: var(--fg);
 }
 
 /* ---------- controls column ---------- */
@@ -137,30 +177,31 @@ body.settings-body input {
 }
 
 .controls-inner {
-  max-width: 560px;
   position: relative;
+  max-width: calc(var(--column) - 2 * var(--s-6));
+  margin: 0 auto;
 }
 
 .section {
-  padding-top: var(--s-6);
+  padding-top: var(--s-8);
 }
 
 .section:first-child {
-  padding-top: var(--s-4);
+  padding-top: var(--s-6);
 }
 
 .section-title {
   margin: 0 0 var(--s-2);
   font-size: var(--t-20);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
   color: var(--fg);
 }
 
 .subhead {
-  margin: var(--s-4) 0 0;
+  margin: var(--s-6) 0 var(--s-1);
   font-size: var(--t-13);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg);
 }
 
@@ -194,7 +235,8 @@ body.settings-body input {
 
 .row-hint {
   margin-top: 2px;
-  font-size: var(--t-11);
+  line-height: 16px;
+  font-size: var(--t-12);
   color: var(--fg-3);
 }
 
@@ -243,7 +285,7 @@ body.settings-body input {
 .slider-fill {
   left: 6px;
   width: 0;
-  background: var(--accent);
+  background: var(--fg-2);
 }
 
 .slider-thumb {
@@ -338,7 +380,7 @@ body.settings-body input {
 }
 
 .num-unit {
-  font-size: var(--t-11);
+  font-size: var(--t-12);
   color: var(--fg-3);
 }
 
@@ -355,9 +397,13 @@ body.settings-body input {
   flex: 0 0 auto;
 }
 
+.toggle {
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
 .toggle[aria-checked="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--fg);
+  border-color: var(--fg);
 }
 
 .toggle-knob {
@@ -368,7 +414,7 @@ body.settings-body input {
   height: 10px;
   border-radius: 50%;
   background: var(--fg-2);
-  transition: transform 160ms ease-out;
+  transition: transform var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
 }
 
 .toggle[aria-checked="true"] .toggle-knob {
@@ -390,12 +436,13 @@ body.settings-body input {
   height: 24px;
   padding: 0 var(--s-2);
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-small);
   background: transparent;
   color: var(--fg-2);
   font-size: var(--t-13);
   cursor: pointer;
   white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
 }
 
 .seg-item:hover {
@@ -404,7 +451,8 @@ body.settings-body input {
 
 .seg-item[aria-pressed="true"] {
   background: var(--raised);
-  color: var(--accent);
+  color: var(--fg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 /* ---------- color ---------- */
@@ -474,6 +522,12 @@ body.settings-body input {
   font-size: var(--t-13);
   cursor: pointer;
   white-space: nowrap;
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn-secondary {
@@ -482,7 +536,12 @@ body.settings-body input {
 }
 
 .btn-secondary:hover {
-  border-color: rgba(255, 255, 255, 0.16);
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+.btn-primary:hover {
+  background: rgba(217, 163, 95, 0.08);
 }
 
 .btn-primary {
@@ -495,10 +554,15 @@ body.settings-body input {
   cursor: default;
 }
 
-.account-actions {
+.account-actions,
+.account-buttons {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: var(--s-3);
+}
+
+.status-value {
+  color: var(--fg-2);
 }
 
 .status {
@@ -507,13 +571,13 @@ body.settings-body input {
 
 .status-error {
   padding-top: var(--s-1);
-  font-size: var(--t-11);
+  font-size: var(--t-12);
   color: var(--fg-2);
 }
 
 .status-note {
   padding: var(--s-3) 0;
-  font-size: var(--t-11);
+  font-size: var(--t-12);
   color: var(--fg-3);
 }
 
@@ -586,7 +650,8 @@ body.settings-body input {
 }
 
 .dd-item[aria-selected="true"] {
-  color: var(--accent);
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 /* ---------- font combobox ---------- */
@@ -663,20 +728,23 @@ body.settings-body input {
 }
 
 .combo-row.is-current {
-  color: var(--accent);
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .offset-control {
   display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  width: 280px;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.offset-control .num-input {
+  font-family: var(--font-mono);
 }
 
 .offset-buttons {
   display: flex;
-  justify-content: flex-end;
-  gap: var(--s-2);
+  gap: var(--s-1);
 }
 
 /* ---------- presets ---------- */
@@ -686,7 +754,7 @@ body.settings-body input {
   justify-content: space-between;
   gap: var(--s-4);
   min-height: 48px;
-  padding: var(--s-2) 0;
+  padding: var(--s-1) 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -708,5 +776,7 @@ body.settings-body input {
 .offset-buttons .btn {
   height: 24px;
   padding: 0 var(--s-2);
-  font-size: var(--t-11);
+  border-radius: var(--radius-small);
+  font-size: var(--t-12);
+  font-variant-numeric: tabular-nums;
 }
