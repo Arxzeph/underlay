@@ -88,6 +88,7 @@ class DemoCoreImpl implements LyricsCore {
       playback: { track: DEMO_TRACK, isPlaying: true, progressMs: mod(now - this.origin, DEMO_DURATION_MS), sampledAt: now },
       lyrics: { status: "ready", lyrics: this.lyrics },
       accent: null,
+      mood: "dreamy",
     };
   }
 

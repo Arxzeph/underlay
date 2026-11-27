@@ -93,6 +93,8 @@ export interface CoreSnapshot {
   lyrics: LyricsState;
   /** Accent color "#rrggbb" extracted from album art, or null. */
   accent: string | null;
+  /** Inferred mood of the current track ("neutral" when unknown / nothing playing). */
+  mood: Mood;
 }
 
 export interface CoreEvents {
@@ -103,6 +105,7 @@ export interface CoreEvents {
   track: Track | null;
   lyrics: LyricsState;
   accent: string | null;
+  mood: Mood;
 }
 
 /**
@@ -131,6 +134,15 @@ export interface LyricsCore {
 
 export type DisplayMode = "single" | "focus" | "scroll" | "kinetic";
 export type Align = "left" | "center" | "right";
+/** Which part of its monitor the widget sits on. */
+export type ScreenSide = "left" | "center" | "right";
+
+/**
+ * Song mood, inferred locally from lyric sentiment + album art colors (Spotify's audio-features
+ * API is closed to new apps). "neutral" means no confident signal.
+ */
+export type Mood = "neutral" | "calm" | "melancholy" | "romantic" | "energetic" | "aggressive" | "dreamy";
+export const MOODS: readonly Mood[] = ["neutral", "calm", "melancholy", "romantic", "energetic", "aggressive", "dreamy"];
 export type TransitionType = "none" | "fade" | "slide" | "scale" | "blur";
 export type Easing = "linear" | "ease" | "ease-out" | "ease-in-out" | "spring";
 
@@ -144,6 +156,11 @@ export interface Settings {
     letterSpacingEm: number; // -0.1..0.3
     lineHeight: number; // unitless, 0.9..2.4
     italic: boolean;
+    /** Swap the font family per song mood. `neutral` falls back to `family`. */
+    mood: {
+      enabled: boolean;
+      fonts: Record<Exclude<Mood, "neutral">, string>;
+    };
   };
   colors: {
     active: string; // "#rrggbb"
@@ -166,6 +183,11 @@ export interface Settings {
     align: Align;
     /** Scale of non-active lines relative to font.sizePx, 0.5..1. */
     inactiveScale: number;
+    /**
+     * Align to the screen edge the widget is nearest: left half -> left, right half -> right,
+     * a narrow middle band -> center. Overrides `align` while on.
+     */
+    followScreenSide: boolean;
   };
   content: {
     translation: boolean;
@@ -295,6 +317,8 @@ export interface WidgetRenderer {
   setHidden(hidden: boolean): void;
   /** Edit mode when the window is unlocked: shows bounds + drag affordance. */
   setEditMode(on: boolean): void;
+  /** Screen side the widget sits on (used when display.followScreenSide is on). */
+  setScreenSide(side: ScreenSide): void;
   destroy(): void;
 }
 

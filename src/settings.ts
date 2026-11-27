@@ -1,4 +1,4 @@
-import type { PresetFile, Settings } from "./types";
+import type { Align, Mood, PresetFile, ScreenSide, Settings } from "./types";
 import { call } from "./ipc";
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -10,6 +10,18 @@ export const DEFAULT_SETTINGS: Settings = {
     letterSpacingEm: -0.01,
     lineHeight: 1.25,
     italic: false,
+    mood: {
+      enabled: false,
+      // Bundled families (src/ui/fonts). Replaced by the font agent's curated picks.
+      fonts: {
+        calm: "Segoe UI Variable Display",
+        melancholy: "Segoe UI Variable Display",
+        romantic: "Segoe UI Variable Display",
+        energetic: "Segoe UI Variable Display",
+        aggressive: "Segoe UI Variable Display",
+        dreamy: "Segoe UI Variable Display",
+      },
+    },
   },
   colors: {
     active: "#f4f1ea",
@@ -22,7 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
     glow: { enabled: false, color: "#ffffff", radiusPx: 18, opacity: 0.35, useAccent: true },
     outline: { enabled: false, color: "#000000", widthPx: 1 },
   },
-  display: { mode: "focus", visibleLines: 5, align: "left", inactiveScale: 0.72 },
+  display: { mode: "focus", visibleLines: 5, align: "left", inactiveScale: 0.72, followScreenSide: true },
   content: {
     translation: false,
     romanization: false,
@@ -92,4 +104,15 @@ export function applyPreset(current: Settings, json: string): Settings {
   const merged = mergeDeep(structuredClone(current), parsed.settings);
   merged.window = { ...current.window };
   return merged;
+}
+
+/** Font family to render with: the mood font when mood fonts are on and the mood is known. */
+export function effectiveFontFamily(s: Settings, mood: Mood): string {
+  if (!s.font.mood.enabled || mood === "neutral") return s.font.family;
+  return s.font.mood.fonts[mood] || s.font.family;
+}
+
+/** Alignment to render with: follows the screen side when that option is on. */
+export function effectiveAlign(s: Settings, side: ScreenSide | null): Align {
+  return s.display.followScreenSide && side ? side : s.display.align;
 }

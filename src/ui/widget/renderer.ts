@@ -445,6 +445,9 @@ export function createRenderer(
     setHidden(hidden: boolean): void {
       wrap.classList.toggle("lw-hidden", hidden);
     },
+    setScreenSide(): void {
+      // Implemented by the screen-side work.
+    },
     setEditMode(on: boolean): void {
       editMode = on;
       edit.classList.toggle("lw-on", on && !preview);

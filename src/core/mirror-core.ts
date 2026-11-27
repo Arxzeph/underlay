@@ -1,12 +1,4 @@
-import type {
-  AuthState,
-  CoreEvents,
-  CoreSnapshot,
-  LyricsCore,
-  LyricsState,
-  PlaybackState,
-  SyncFrame,
-} from "../types";
+import type { AuthState, CoreEvents, CoreSnapshot, LyricsCore, LyricsState, Mood, PlaybackState, SyncFrame } from "../types";
 import { call, inTauri, onEvent } from "../ipc";
 import { Emitter } from "./emitter";
 import { fillFrame, positionAt, reconcilePlayback, type TimedPlayback } from "./sync";
@@ -51,6 +43,7 @@ class MirrorCoreImpl implements LyricsCore {
   private lyrics: LyricsState = { status: "idle", lyrics: null };
   private lyricsJson = "";
   private accent: string | null = null;
+  private mood: Mood = "neutral";
   private offset = 0;
   private hint = 0;
   private lastSeen = 0;
@@ -105,6 +98,7 @@ class MirrorCoreImpl implements LyricsCore {
       },
       lyrics: this.lyrics,
       accent: this.accent,
+      mood: this.mood,
     };
   }
 
@@ -166,6 +160,11 @@ class MirrorCoreImpl implements LyricsCore {
       this.accent = s.accent;
       this.emitter.emit("accent", s.accent);
     }
+    const mood = s.mood ?? "neutral";
+    if (mood !== this.mood) {
+      this.mood = mood;
+      this.emitter.emit("mood", mood);
+    }
   }
 
   private applyPlayback(next: PlaybackState): void {
@@ -211,6 +210,10 @@ class MirrorCoreImpl implements LyricsCore {
     if (this.accent !== null) {
       this.accent = null;
       this.emitter.emit("accent", null);
+    }
+    if (this.mood !== "neutral") {
+      this.mood = "neutral";
+      this.emitter.emit("mood", "neutral");
     }
   }
 

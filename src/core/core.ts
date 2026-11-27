@@ -5,6 +5,7 @@ import type {
   Lyrics,
   LyricsCore,
   LyricsState,
+  Mood,
   PlaybackState,
   SyncFrame,
   Track,
@@ -12,6 +13,7 @@ import type {
 import { call, inTauri, onEvent } from "../ipc";
 import { Emitter } from "./emitter";
 import { extractAccent } from "./accent";
+import { analyzeArt, inferMood, type ArtStats } from "./mood";
 import { findLyrics } from "./lrclib";
 import { fetchNowPlaying, type NowPlayingResult } from "./spotify";
 import {
@@ -58,6 +60,8 @@ class CoreImpl implements LyricsCore {
   /** Lyrics without any Google-sourced translation; the base for re-applying options. */
   private baseLyrics: Lyrics | null = null;
   private accent: string | null = null;
+  private mood: Mood = "neutral";
+  private artStats: ArtStats | null = null;
   private offset = 0;
   private trOpts = { translation: false, romanization: false, targetLang: "en" };
   private trItemsMemo: { key: string; items: Array<TranslationItem | null> } | null = null;
@@ -129,6 +133,7 @@ class CoreImpl implements LyricsCore {
       },
       lyrics: this.lyrics,
       accent: this.accent,
+      mood: this.mood,
     };
   }
 
@@ -347,9 +352,12 @@ class CoreImpl implements LyricsCore {
       this.accent = null;
       this.emitter.emit("accent", null);
     }
+    this.artStats = null;
+    this.setMood("neutral");
     if (track) {
       void this.loadLyrics(track, gen);
       void this.loadAccent(track, gen);
+      void this.loadArtStats(track, gen);
     }
   }
 
@@ -375,6 +383,7 @@ class CoreImpl implements LyricsCore {
       }
       this.baseLyrics = found;
       this.setLyricsState({ status: "ready", lyrics: found });
+      this.recomputeMood();
       await this.refreshTranslation();
     } catch (err) {
       if (gen !== this.trackGen) return;
@@ -407,6 +416,35 @@ class CoreImpl implements LyricsCore {
     } catch {
       // Accent is optional decoration.
     }
+  }
+
+  private async loadArtStats(track: Track, gen: number): Promise<void> {
+    if (!track.albumArtUrl) return;
+    try {
+      const stats = await analyzeArt(track.albumArtUrl);
+      if (gen !== this.trackGen) return;
+      this.artStats = stats;
+      this.recomputeMood();
+    } catch {
+      // Mood is optional decoration.
+    }
+  }
+
+  /** Re-infers mood from whatever signals have arrived for the current track. */
+  private recomputeMood(): void {
+    let mood: Mood;
+    try {
+      mood = inferMood(this.baseLyrics, this.artStats, this.pb.track);
+    } catch {
+      mood = "neutral";
+    }
+    this.setMood(mood);
+  }
+
+  private setMood(mood: Mood): void {
+    if (mood === this.mood) return;
+    this.mood = mood;
+    this.emitter.emit("mood", mood);
   }
 
   /** Items for the current base lyrics: memory, then cache, then network (cached only when complete). */

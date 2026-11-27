@@ -55,7 +55,7 @@ async function main() {
 
   // Broadcast state to the settings window preview.
   const broadcast = () => void emitEvent("core://snapshot", { ...core.getSnapshot(), wallClock: Date.now() });
-  for (const ev of ["auth", "playback", "lyrics", "accent"] as const) core.on(ev, broadcast);
+  for (const ev of ["auth", "playback", "lyrics", "accent", "mood"] as const) core.on(ev, broadcast);
   setInterval(broadcast, 1000);
 
   core.start();
