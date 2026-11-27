@@ -3,7 +3,7 @@ use std::fs;
 use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 
-const PRESET_NAME: &str = "Lyric preset";
+const PRESET_NAME: &str = "Underlay preset";
 const PRESET_EXT: &[&str] = &["json"];
 
 /// Shows a native save dialog and writes the preset JSON. Returns the saved path, or None if cancelled.

@@ -48,6 +48,8 @@ pub fn run() {
         ])
         .setup(|app| {
             let handle = app.handle().clone();
+            // Before anything reads settings: bring data over from the pre-rename folders.
+            paths::migrate_legacy(&handle);
             context_menu::init(&handle);
             tray::setup(app)?;
             windows::restore_widget(&handle);
@@ -57,5 +59,5 @@ pub fn run() {
         .on_menu_event(|app, event| context_menu::on_menu_event(app, &event))
         .on_window_event(|window, event: &WindowEvent| windows::on_window_event(window, event))
         .run(tauri::generate_context!())
-        .expect("error while running Lyric");
+        .expect("error while running Underlay");
 }

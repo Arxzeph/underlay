@@ -149,7 +149,7 @@ fn escape_html(s: &str) -> String {
 
 fn callback_page(message_html: &str) -> String {
     format!(
-        "<!doctype html><html><head><meta charset=\"utf-8\"><title>Lyric</title>\
+        "<!doctype html><html><head><meta charset=\"utf-8\"><title>Underlay</title>\
 <style>html,body{{margin:0;height:100%;background:#121316;color:#f4f1ea;\
 font-family:system-ui,-apple-system,'Segoe UI',sans-serif}}\
 body{{display:flex;align-items:center;justify-content:center}}p{{font-size:18px}}</style>\

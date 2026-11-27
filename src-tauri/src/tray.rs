@@ -38,7 +38,7 @@ pub fn setup(app: &App) -> tauri::Result<()> {
 
     let icon = Image::from_bytes(include_bytes!("../icons/tray.png"))?;
     TrayIconBuilder::with_id("main")
-        .tooltip("Lyric")
+        .tooltip("Underlay")
         .icon(icon)
         .menu(&menu)
         .show_menu_on_left_click(false)
