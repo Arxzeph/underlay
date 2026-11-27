@@ -179,9 +179,12 @@ pub fn restore_widget(app: &AppHandle) {
 /// Applies the effective ignore-cursor-events state: (clickThrough AND locked) OR hidden.
 fn apply_effective_ignore(app: &AppHandle) {
     let flags = app.state::<WidgetFlags>();
-    let ignore = (flags.click_through.load(Ordering::SeqCst)
-        && !flags.unlocked.load(Ordering::SeqCst))
-        || flags.hidden.load(Ordering::SeqCst);
+    let passthrough =
+        flags.click_through.load(Ordering::SeqCst) && !flags.unlocked.load(Ordering::SeqCst);
+    let hidden = flags.hidden.load(Ordering::SeqCst);
+    let ignore = passthrough || hidden;
+    // While click-through and visible, right-clicks on the lyrics are caught by a mouse hook.
+    crate::context_menu::set_catching(passthrough && !hidden);
     if let Some(window) = app.get_webview_window("widget") {
         if let Err(e) = window.set_ignore_cursor_events(ignore) {
             eprintln!("set_ignore_cursor_events: {e}");

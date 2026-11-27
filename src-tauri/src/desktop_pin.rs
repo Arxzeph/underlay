@@ -44,11 +44,18 @@ mod imp {
     static WIDGET: AtomicIsize = AtomicIsize::new(0);
     /// True while the widget is lifted above the desktop.
     static PINNED: AtomicBool = AtomicBool::new(false);
+    /// The widget may sit above other windows because one of our windows took the foreground
+    /// (its right-click menu, dragging it): drop it to the bottom on the next foreign foreground.
+    static RAISED: AtomicBool = AtomicBool::new(false);
+
+    pub fn mark_raised() {
+        RAISED.store(true, Ordering::SeqCst);
+    }
 
     const KEEP: SET_WINDOW_POS_FLAGS =
         SET_WINDOW_POS_FLAGS(SWP_NOACTIVATE.0 | SWP_NOMOVE.0 | SWP_NOSIZE.0);
 
-    fn widget() -> Option<HWND> {
+    pub fn widget() -> Option<HWND> {
         let raw = WIDGET.load(Ordering::SeqCst);
         if raw == 0 {
             return None;
@@ -210,11 +217,13 @@ mod imp {
         let mut pid = 0u32;
         // SAFETY: valid out-pointer to a stack local.
         unsafe { GetWindowThreadProcessId(fg, Some(&mut pid)) };
-        // Own windows (dragging the unlocked widget, settings) leave the z-order alone.
+        // Own windows (dragging the unlocked widget, its menu, settings) leave the z-order alone
+        // for now, but the widget may have been raised: re-bottom it once focus moves on.
         if pid == unsafe { GetCurrentProcessId() } {
+            RAISED.store(true, Ordering::SeqCst);
             return;
         }
-        if PINNED.load(Ordering::SeqCst) {
+        if PINNED.load(Ordering::SeqCst) || RAISED.swap(false, Ordering::SeqCst) {
             unpin(widget);
         } else if unsafe { IsIconic(widget) }.as_bool() {
             // Windows minimized the widget (Win+M and similar): bring it back, still at the bottom.
@@ -256,6 +265,7 @@ mod imp {
                         eprintln!("desktop-pin: SetWinEventHook failed");
                     }
                     SetTimer(None, 0, 400, None);
+                    crate::context_menu::install_hook();
                     if let Some(w) = widget() {
                         unpin(w);
                     }
@@ -285,3 +295,18 @@ pub fn start(hwnd: isize) {
 /// No-op off Windows.
 #[cfg(not(windows))]
 pub fn start(_hwnd: isize) {}
+
+/// The widget's HWND once `start` ran and while it is still a window.
+#[cfg(windows)]
+pub fn widget_hwnd() -> Option<windows::Win32::Foundation::HWND> {
+    imp::widget()
+}
+
+/// Notes that the widget may have been lifted above other windows by one of our own actions.
+#[cfg(windows)]
+pub fn mark_raised() {
+    imp::mark_raised();
+}
+
+#[cfg(not(windows))]
+pub fn mark_raised() {}

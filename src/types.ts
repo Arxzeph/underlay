@@ -269,6 +269,14 @@ export interface Commands {
    * widget's rect on it. Works for live wallpaper engines too. Null when capture is unavailable.
    */
   desktop_backdrop: [Record<string, never>, DesktopBackdrop | null];
+
+  /** Opens the widget's right-click menu (Lock/Unlock position, Click-through, Settings) at the cursor. */
+  widget_menu: [Record<string, never>, void];
+  /**
+   * Where the widget's visible text is (CSS px, relative to the widget window), or null when it
+   * shows nothing. While click-through, right-clicks inside this rect open the widget menu.
+   */
+  widget_set_hit_rect: [{ rect: { x: number; y: number; w: number; h: number } | null }, void];
 }
 
 export interface LogicalRect {

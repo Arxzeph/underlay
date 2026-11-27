@@ -1,5 +1,6 @@
 mod auth;
 mod cache;
+mod context_menu;
 mod desktop_pin;
 mod fonts;
 mod fullscreen;
@@ -42,14 +43,18 @@ pub fn run() {
             presets::preset_export,
             presets::preset_import,
             wallpaper::desktop_backdrop,
+            context_menu::widget_menu,
+            context_menu::widget_set_hit_rect,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
+            context_menu::init(&handle);
             tray::setup(app)?;
             windows::restore_widget(&handle);
             fullscreen::start(handle);
             Ok(())
         })
+        .on_menu_event(|app, event| context_menu::on_menu_event(app, &event))
         .on_window_event(|window, event: &WindowEvent| windows::on_window_event(window, event))
         .run(tauri::generate_context!())
         .expect("error while running Lyric");

@@ -10,10 +10,14 @@ const skipBuild = process.argv.includes("--no-build");
 
 if (!skipBuild) execSync("npx tauri build --no-bundle", { cwd: root, stdio: "inherit" });
 
+// Stage inside target/, never in dist-portable/Lyric: people run the portable app from an unzipped
+// copy there, and its data/ folder holds their settings and Spotify login.
+const stage = join(root, "src-tauri", "target", "portable");
+const dir = join(stage, "Lyric");
 const out = join(root, "dist-portable");
-const dir = join(out, "Lyric");
-rmSync(out, { recursive: true, force: true });
+rmSync(stage, { recursive: true, force: true });
 mkdirSync(dir, { recursive: true });
+mkdirSync(out, { recursive: true });
 
 copyFileSync(join(root, "src-tauri", "target", "release", "lyric.exe"), join(dir, "Lyric.exe"));
 writeFileSync(
@@ -41,5 +45,6 @@ const zipName = `Lyric_${version}_x64-portable.zip`;
 const zip = join(out, zipName);
 // Windows' bsdtar writes zip archives; Git Bash's GNU tar (often first on PATH) cannot.
 const tar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
-execSync(`"${tar}" -a -c -f "${zipName}" Lyric`, { cwd: out, stdio: "inherit" });
+rmSync(zip, { force: true });
+execSync(`"${tar}" -a -c -f "${zip}" Lyric`, { cwd: stage, stdio: "inherit" });
 console.log(`\nPortable build: ${zip}`);

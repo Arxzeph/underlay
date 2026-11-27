@@ -136,7 +136,7 @@ export function createRenderer(
 
   const edit = el("div", "lw-edit");
   const hint = el("div", "lw-edit-hint");
-  hint.textContent = "Drag to move · Lock from the tray";
+  hint.textContent = "Drag to move · Right-click to lock";
   const grip = el("div", "lw-grip");
   edit.append(hint, grip);
 
