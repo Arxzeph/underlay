@@ -65,10 +65,7 @@ fn now_unix() -> u64 {
 }
 
 fn tokens_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("data dir unavailable: {e}"))?;
+    let dir = crate::paths::data_dir(app)?;
     Ok(dir.join("tokens.json"))
 }
 

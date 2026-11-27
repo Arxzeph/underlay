@@ -51,10 +51,7 @@ fn monitor_key(m: &Monitor) -> String {
 }
 
 fn state_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_config_dir()
-        .map_err(|e| format!("config dir unavailable: {e}"))?;
+    let dir = crate::paths::config_dir(app)?;
     Ok(dir.join("window-state.json"))
 }
 

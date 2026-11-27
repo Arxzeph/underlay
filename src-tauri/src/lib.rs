@@ -2,6 +2,7 @@ mod auth;
 mod cache;
 mod fonts;
 mod fullscreen;
+mod paths;
 mod presets;
 mod settings;
 mod tray;
@@ -11,6 +12,7 @@ use tauri::WindowEvent;
 
 /// Builds and runs the Tauri application.
 pub fn run() {
+    paths::init_portable_webview();
     tauri::Builder::default()
         // Must be registered first so a second launch is intercepted before other plugins start.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {

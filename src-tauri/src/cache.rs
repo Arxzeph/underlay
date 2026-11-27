@@ -2,7 +2,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 use crate::settings::write_atomic;
 
@@ -29,10 +29,7 @@ pub fn sanitize(key: &str) -> String {
 }
 
 fn entry_path(app: &AppHandle, key: &str) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_cache_dir()
-        .map_err(|e| format!("cache dir unavailable: {e}"))?;
+    let dir = crate::paths::cache_dir(app)?;
     Ok(dir.join("lyrics").join(format!("{}.json", sanitize(key))))
 }
 

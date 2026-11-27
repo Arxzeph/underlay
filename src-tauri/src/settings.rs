@@ -4,17 +4,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 /// Serializes settings writes so concurrent saves cannot interleave on the shared tmp file.
 static SAVE_LOCK: Mutex<()> = Mutex::new(());
 
 /// Path of settings.json inside the app config dir.
 pub fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_config_dir()
-        .map_err(|e| format!("config dir unavailable: {e}"))?;
+    let dir = crate::paths::config_dir(app)?;
     Ok(dir.join("settings.json"))
 }
 

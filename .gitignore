@@ -7,3 +7,4 @@ src-tauri/gen/schemas/
 !.env.example
 *.log
 .DS_Store
+dist-portable/
