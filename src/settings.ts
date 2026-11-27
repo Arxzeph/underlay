@@ -12,14 +12,14 @@ export const DEFAULT_SETTINGS: Settings = {
     italic: false,
     mood: {
       enabled: false,
-      // Bundled families (src/ui/fonts). Replaced by the font agent's curated picks.
+      // Bundled families (src/ui/fonts/index.ts BUNDLED_FONTS).
       fonts: {
-        calm: "Segoe UI Variable Display",
-        melancholy: "Segoe UI Variable Display",
-        romantic: "Segoe UI Variable Display",
-        energetic: "Segoe UI Variable Display",
-        aggressive: "Segoe UI Variable Display",
-        dreamy: "Segoe UI Variable Display",
+        calm: "Instrument Serif",
+        melancholy: "Fraunces Variable",
+        romantic: "Playfair Display Variable",
+        energetic: "Space Grotesk Variable",
+        aggressive: "Anton",
+        dreamy: "Syne Variable",
       },
     },
   },

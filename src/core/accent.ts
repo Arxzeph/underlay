@@ -1,4 +1,4 @@
-import { fetch } from "@tauri-apps/plugin-http";
+import { loadArtPixels, rgbToHsl } from "./mood";
 
 const SAMPLE_PX = 48;
 const HUE_BINS = 24;
@@ -10,22 +10,6 @@ const MAX_L = 0.8;
 const OUT_MIN_L = 0.62;
 
 const memo = new Map<string, string | null>();
-
-function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  const d = max - min;
-  if (d === 0) return { h: 0, s: 0, l };
-  const s = d / (1 - Math.abs(2 * l - 1));
-  let h: number;
-  if (max === r) h = ((g - b) / d) % 6;
-  else if (max === g) h = (b - r) / d + 2;
-  else h = (r - g) / d + 4;
-  h *= 60;
-  if (h < 0) h += 360;
-  return { h, s, l };
-}
 
 function hslToHex(h: number, s: number, l: number): string {
   const c = (1 - Math.abs(2 * l - 1)) * s;
@@ -88,19 +72,8 @@ function pickAccent(data: Uint8ClampedArray): string | null {
 }
 
 async function computeAccent(url: string): Promise<string | null> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`album art HTTP ${res.status}`);
-  const blob = await res.blob();
-  const bitmap = await createImageBitmap(blob);
-  try {
-    const canvas = new OffscreenCanvas(SAMPLE_PX, SAMPLE_PX);
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return null;
-    ctx.drawImage(bitmap, 0, 0, SAMPLE_PX, SAMPLE_PX);
-    return pickAccent(ctx.getImageData(0, 0, SAMPLE_PX, SAMPLE_PX).data);
-  } finally {
-    bitmap.close();
-  }
+  const pixels = await loadArtPixels(url, SAMPLE_PX);
+  return pixels ? pickAccent(pixels) : null;
 }
 
 /**

@@ -1,3 +1,4 @@
+import "./fonts";
 import "./styles/tokens.css";
 import "./styles/widget.css";
 import "./styles/settings.css";

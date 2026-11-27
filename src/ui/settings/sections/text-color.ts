@@ -2,7 +2,7 @@ import { colorField, dropdown, row, slider, toggle } from "../controls";
 import { fontCombo } from "../font-combo";
 import type { Ctx } from "../context";
 import { section, subhead } from "../context";
-import type { Settings } from "../../../types";
+import type { Mood, Settings } from "../../../types";
 
 const WEIGHTS: { value: number; label: string }[] = [
   { value: 100, label: "Thin" },
@@ -23,13 +23,38 @@ function rowIf(ctx: Ctx, label: string, control: HTMLElement, when?: (s: Setting
   return r;
 }
 
-/** Text section: font, weight, size, spacing, italic. */
+type MoodKey = Exclude<Mood, "neutral">;
+
+const MOOD_ROWS: { mood: MoodKey; label: string }[] = [
+  { mood: "calm", label: "Calm" },
+  { mood: "melancholy", label: "Melancholy" },
+  { mood: "romantic", label: "Romantic" },
+  { mood: "energetic", label: "Energetic" },
+  { mood: "aggressive", label: "Aggressive" },
+  { mood: "dreamy", label: "Dreamy" },
+];
+
+/** Text section: font, weight, size, spacing, italic, then per-mood fonts. */
 export function textSection(ctx: Ctx): HTMLElement {
   const s = ctx.get();
+  const moodRows = MOOD_ROWS.map(({ mood, label }) =>
+    rowIf(
+      ctx,
+      label,
+      fontCombo(s.font.mood.fonts[mood], (v) => ctx.commit((x) => (x.font.mood.fonts[mood] = v))),
+      (x) => x.font.mood.enabled,
+    ),
+  );
   return section(
     "text",
     "Text",
-    rowIf(ctx, "Font", fontCombo(s.font.family, (v) => ctx.commit((x) => (x.font.family = v)))),
+    rowIf(
+      ctx,
+      "Font",
+      fontCombo(s.font.family, (v) => ctx.commit((x) => (x.font.family = v))),
+      undefined,
+      "Used when the mood is unclear or mood fonts are off",
+    ),
     rowIf(
       ctx,
       "Weight",
@@ -67,6 +92,15 @@ export function textSection(ctx: Ctx): HTMLElement {
       }).el,
     ),
     rowIf(ctx, "Italic", toggle(s.font.italic, "italic", (v) => ctx.commit((x) => (x.font.italic = v)))),
+    subhead("Mood"),
+    rowIf(
+      ctx,
+      "Match font to song mood",
+      toggle(s.font.mood.enabled, "match font to song mood", (v) => ctx.commit((x) => (x.font.mood.enabled = v))),
+      undefined,
+      "Guessed from the lyrics and album colors",
+    ),
+    ...moodRows,
   );
 }
 

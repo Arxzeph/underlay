@@ -732,6 +732,16 @@ body.settings-body input {
   background: rgba(255, 255, 255, 0.04);
 }
 
+/* Group heading inside the font list ("Included", "Installed"). Not selectable. */
+.combo-row.is-heading,
+.combo-row.is-heading:hover {
+  color: var(--fg-3);
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--t-12);
+  cursor: default;
+}
+
 .offset-control {
   display: flex;
   align-items: center;
