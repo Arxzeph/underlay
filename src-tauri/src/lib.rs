@@ -1,0 +1,51 @@
+mod auth;
+mod cache;
+mod fonts;
+mod fullscreen;
+mod presets;
+mod settings;
+mod tray;
+mod windows;
+
+use tauri::WindowEvent;
+
+/// Builds and runs the Tauri application.
+pub fn run() {
+    tauri::Builder::default()
+        // Must be registered first so a second launch is intercepted before other plugins start.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Err(e) = windows::show_settings(app) {
+                eprintln!("single-instance: {e}");
+            }
+        }))
+        .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .manage(auth::AuthState::default())
+        .manage(windows::WidgetFlags::default())
+        .manage(fonts::FontCache::default())
+        .invoke_handler(tauri::generate_handler![
+            settings::settings_load,
+            settings::settings_save,
+            auth::spotify_login,
+            auth::spotify_token,
+            auth::spotify_logout,
+            cache::cache_read,
+            cache::cache_write,
+            fonts::list_fonts,
+            windows::open_settings,
+            windows::widget_set_hidden,
+            presets::preset_export,
+            presets::preset_import,
+        ])
+        .setup(|app| {
+            let handle = app.handle().clone();
+            tray::setup(app)?;
+            windows::restore_widget(&handle);
+            fullscreen::start(handle);
+            Ok(())
+        })
+        .on_window_event(|window, event: &WindowEvent| windows::on_window_event(window, event))
+        .run(tauri::generate_context!())
+        .expect("error while running Lyric");
+}
