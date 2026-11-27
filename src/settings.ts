@@ -1,0 +1,95 @@
+import type { PresetFile, Settings } from "./types";
+import { call } from "./ipc";
+
+export const DEFAULT_SETTINGS: Settings = {
+  version: 1,
+  font: {
+    family: "Segoe UI Variable Display",
+    weight: 600,
+    sizePx: 34,
+    letterSpacingEm: -0.01,
+    lineHeight: 1.25,
+    italic: false,
+  },
+  colors: {
+    active: "#f4f1ea",
+    inactive: "#c9cdd6",
+    next: "#dfe2e8",
+    inactiveOpacity: 0.42,
+    opacity: 1,
+    useAlbumAccent: false,
+    shadow: { enabled: true, color: "#000000", blurPx: 14, offsetX: 0, offsetY: 2, opacity: 0.55 },
+    glow: { enabled: false, color: "#ffffff", radiusPx: 18, opacity: 0.35, useAccent: true },
+    outline: { enabled: false, color: "#000000", widthPx: 1 },
+  },
+  display: { mode: "focus", visibleLines: 5, align: "left", inactiveScale: 0.72 },
+  content: {
+    translation: false,
+    romanization: false,
+    translationLang: "en",
+    trackLabel: true,
+    progressBar: false,
+    albumArt: false,
+  },
+  animation: { enabled: true, transition: "slide", durationMs: 420, easing: "ease-out", inactiveBlurPx: 0.6 },
+  behavior: { hideWhenIdle: true, hideOnFullscreen: true, offsetMs: 0, fallbackText: "" },
+  window: { locked: true, clickThrough: true },
+};
+
+type Plain = Record<string, unknown>;
+const isObj = (v: unknown): v is Plain => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Deep-merge `patch` onto `base`, keeping only keys known to `base` and values of the same primitive type. */
+export function mergeDeep<T>(base: T, patch: unknown): T {
+  if (!isObj(base) || !isObj(patch)) return base;
+  const out: Plain = { ...base };
+  for (const key of Object.keys(base)) {
+    const b = (base as Plain)[key];
+    const p = patch[key];
+    if (p === undefined) continue;
+    if (isObj(b)) out[key] = mergeDeep(b, p);
+    else if (typeof p === typeof b) out[key] = p;
+  }
+  return out as T;
+}
+
+export function parseSettings(json: string | null): Settings {
+  if (!json) return structuredClone(DEFAULT_SETTINGS);
+  try {
+    return mergeDeep(structuredClone(DEFAULT_SETTINGS), JSON.parse(json));
+  } catch {
+    return structuredClone(DEFAULT_SETTINGS);
+  }
+}
+
+export async function loadSettings(): Promise<Settings> {
+  try {
+    return parseSettings(await call("settings_load", {}));
+  } catch {
+    return structuredClone(DEFAULT_SETTINGS);
+  }
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+/** Debounced persist + broadcast (Rust emits settings://changed). */
+export function saveSettings(s: Settings, delayMs = 120): void {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => void call("settings_save", { json: JSON.stringify(s) }), delayMs);
+}
+
+export function toPreset(s: Settings, name: string): PresetFile {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { window: _w, version: _v, ...rest } = s;
+  return { kind: "lyric-preset", version: 1, name, settings: structuredClone(rest) };
+}
+
+/** Applies a preset onto current settings (keeps window flags). Throws on invalid file. */
+export function applyPreset(current: Settings, json: string): Settings {
+  const parsed: unknown = JSON.parse(json);
+  if (!isObj(parsed) || parsed.kind !== "lyric-preset" || !isObj(parsed.settings)) {
+    throw new Error("Not a Lyric preset file");
+  }
+  const merged = mergeDeep(structuredClone(current), parsed.settings);
+  merged.window = { ...current.window };
+  return merged;
+}
