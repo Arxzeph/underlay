@@ -5,7 +5,7 @@ import { parseLrc, plainToLines } from "./lrc-parser";
 import { isRecord } from "./util";
 
 const API = "https://lrclib.net/api";
-const HEADERS = { "Lrclib-Client": "Lyric Widget v0.1.0 (https://github.com/)" };
+const HEADERS = { "Lrclib-Client": "Underlay v0.1.0 (https://github.com/)" };
 const NEAR_S = 3;
 const FAR_S = 8;
 

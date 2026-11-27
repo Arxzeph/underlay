@@ -92,14 +92,14 @@ export function saveSettings(s: Settings, delayMs = 120): void {
 export function toPreset(s: Settings, name: string): PresetFile {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { window: _w, version: _v, ...rest } = s;
-  return { kind: "lyric-preset", version: 1, name, settings: structuredClone(rest) };
+  return { kind: "underlay-preset", version: 1, name, settings: structuredClone(rest) };
 }
 
 /** Applies a preset onto current settings (keeps window flags). Throws on invalid file. */
 export function applyPreset(current: Settings, json: string): Settings {
   const parsed: unknown = JSON.parse(json);
-  if (!isObj(parsed) || parsed.kind !== "lyric-preset" || !isObj(parsed.settings)) {
-    throw new Error("Not a Lyric preset file");
+  if (!isObj(parsed) || (parsed.kind !== "underlay-preset" && parsed.kind !== "lyric-preset") || !isObj(parsed.settings)) {
+    throw new Error("Not an Underlay preset file");
   }
   const merged = mergeDeep(structuredClone(current), parsed.settings);
   merged.window = { ...current.window };

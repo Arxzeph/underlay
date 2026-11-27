@@ -52,7 +52,7 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
   mirror.start();
 
   /* ---------- shell ---------- */
-  const nav = h("nav", "nav", h("div", "wordmark", "Lyric"));
+  const nav = h("nav", "nav", h("div", "wordmark", "Underlay"));
   const navButtons = SECTIONS.map((def) => {
     const b = h("button", "nav-item", def.label);
     b.type = "button";

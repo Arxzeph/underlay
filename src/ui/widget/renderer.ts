@@ -398,7 +398,7 @@ export function createRenderer(
     stateTitle.className = kind === "fallback" ? "lw-state lw-state-active" : "lw-state";
     if (kind === "disconnected") {
       stateTitle.textContent = "Spotify not connected";
-      stateSub.textContent = "Open Lyric settings from the tray to connect";
+      stateSub.textContent = "Open Underlay settings from the tray to connect";
       stateSub.style.display = "";
     } else {
       stateSub.textContent = "";

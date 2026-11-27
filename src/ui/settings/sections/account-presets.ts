@@ -77,8 +77,8 @@ export function presetsSection(ctx: Ctx): HTMLElement {
   };
 
   const exportBtn = button("Export", "secondary", () => {
-    const preset = toPreset(ctx.get(), "Lyric preset");
-    void call("preset_export", { json: JSON.stringify(preset, null, 2), suggestedName: "lyric-preset.json" }).then(
+    const preset = toPreset(ctx.get(), "Underlay preset");
+    void call("preset_export", { json: JSON.stringify(preset, null, 2), suggestedName: "underlay-preset.json" }).then(
       (path) => setNote(path ? "Preset exported" : ""),
       (e: unknown) => setNote(errText(e)),
     );

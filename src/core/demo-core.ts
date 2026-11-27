@@ -27,8 +27,8 @@ const DEMO_ENTRIES: LineEntry[] = [
 const DEMO_TRACK: Track = {
   id: "demo",
   title: "Demo track",
-  artists: ["Lyric"],
-  album: "Lyric Demo",
+  artists: ["Underlay"],
+  album: "Underlay Demo",
   durationMs: DEMO_DURATION_MS,
   albumArtUrl: null,
 };
