@@ -3,6 +3,7 @@ import type { SliderHandle } from "../controls";
 import type { Ctx } from "../context";
 import { section, subhead } from "../context";
 import { clamp, h } from "../dom";
+import { call } from "../../../ipc";
 import type { Easing, Settings, TransitionType } from "../../../types";
 
 /** Row helper that registers a dimming rule. */
@@ -70,6 +71,29 @@ export function motionSection(ctx: Ctx): HTMLElement {
   );
 }
 
+const AUTOSTART_HINT = "Opens Underlay quietly when you sign in";
+
+/** "Start with Windows" row: reads the real OS state, writes through autostart_set, reverts on failure. */
+function startWithWindowsRow(): HTMLElement {
+  const sw = toggle(false, "start with Windows", (v) => {
+    hint.textContent = AUTOSTART_HINT;
+    call("autostart_set", { enabled: v }).then(
+      (actual) => sw.setAttribute("aria-checked", String(actual)),
+      (e: unknown) => {
+        sw.setAttribute("aria-checked", String(!v));
+        hint.textContent = `Could not change: ${String(e)}`;
+      },
+    );
+  });
+  const r = row("Start with Windows", sw, AUTOSTART_HINT);
+  const hint = r.querySelector<HTMLElement>(".row-hint") ?? h("span", "row-hint");
+  call("autostart_get", {}).then(
+    (on) => sw.setAttribute("aria-checked", String(on)),
+    () => undefined,
+  );
+  return r;
+}
+
 /** Behavior section: visibility rules, lyric offset, fallback text, window flags. */
 export function behaviorSection(ctx: Ctx): HTMLElement {
   const s = ctx.get();
@@ -99,9 +123,11 @@ export function behaviorSection(ctx: Ctx): HTMLElement {
       button("Reset", "secondary", () => nudge(-ctx.get().behavior.offsetMs)),
     ),
   );
+  const autostartRow = startWithWindowsRow();
   return section(
     "behavior",
     "Behavior",
+    autostartRow,
     rowIf(ctx, "Hide when nothing plays", toggle(b.hideWhenIdle, "hide when idle", (v) => ctx.commit((x) => (x.behavior.hideWhenIdle = v)))),
     rowIf(ctx, "Hide over fullscreen apps", toggle(b.hideOnFullscreen, "hide on fullscreen", (v) => ctx.commit((x) => (x.behavior.hideOnFullscreen = v)))),
     rowIf(ctx, "Lyric offset", offsetControl, undefined, "Positive shows lyrics earlier"),

@@ -9,6 +9,7 @@ use crate::settings;
 pub struct TrayItems {
     pub lock: CheckMenuItem<Wry>,
     pub click_through: CheckMenuItem<Wry>,
+    pub autostart: CheckMenuItem<Wry>,
 }
 
 /// Builds the tray icon and menu, initialized from the stored settings.
@@ -23,6 +24,9 @@ pub fn setup(app: &App) -> tauri::Result<()> {
     let click_item = CheckMenuItemBuilder::with_id("click_through", "Click-through")
         .checked(click_through)
         .build(app)?;
+    let autostart_item = CheckMenuItemBuilder::with_id("autostart", "Start with Windows")
+        .checked(crate::autostart::is_enabled(handle).unwrap_or(false))
+        .build(app)?;
     let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
     let menu = Menu::with_items(
         app,
@@ -31,6 +35,7 @@ pub fn setup(app: &App) -> tauri::Result<()> {
             &PredefinedMenuItem::separator(app)?,
             &lock_item,
             &click_item,
+            &autostart_item,
             &PredefinedMenuItem::separator(app)?,
             &quit_item,
         ],
@@ -49,6 +54,13 @@ pub fn setup(app: &App) -> tauri::Result<()> {
                 "toggle click-through",
                 settings::toggle_window_flag(app, "clickThrough"),
             ),
+            "autostart" => {
+                let enabled = crate::autostart::is_enabled(app).unwrap_or(false);
+                log_err(
+                    "toggle autostart",
+                    crate::autostart::set_enabled(app, !enabled).map(|_| ()),
+                );
+            }
             "quit" => app.exit(0),
             _ => {}
         })
@@ -70,6 +82,7 @@ pub fn setup(app: &App) -> tauri::Result<()> {
     app.manage(TrayItems {
         lock: lock_item,
         click_through: click_item,
+        autostart: autostart_item,
     });
     Ok(())
 }
@@ -88,6 +101,20 @@ pub fn sync_checks(app: &AppHandle, locked: bool, click_through: bool) {
         items
             .click_through
             .set_checked(click_through)
+            .map_err(|e| e.to_string()),
+    );
+}
+
+/// Updates the tray "Start with Windows" check to the given real state.
+pub fn sync_autostart(app: &AppHandle, enabled: bool) {
+    let Some(items) = app.try_state::<TrayItems>() else {
+        return;
+    };
+    log_err(
+        "tray autostart check",
+        items
+            .autostart
+            .set_checked(enabled)
             .map_err(|e| e.to_string()),
     );
 }

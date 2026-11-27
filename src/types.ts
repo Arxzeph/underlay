@@ -224,7 +224,8 @@ export interface Settings {
 
 /** Exported/imported preset file shape. `window` is never part of a preset. */
 export interface PresetFile {
-  kind: "lyric-preset";
+  /** "lyric-preset" files from before the rename are still accepted on import. */
+  kind: "underlay-preset";
   version: 1;
   name: string;
   settings: Omit<Settings, "window" | "version">;
@@ -240,6 +241,11 @@ export interface Commands {
   settings_load: [Record<string, never>, string | null];
   /** Persists atomically, applies window flags (clickThrough), updates tray checks, emits `settings://changed` to all windows. */
   settings_save: [{ json: string }, void];
+
+  /** Real OS state of launch at login (HKCU Run entry). */
+  autostart_get: [Record<string, never>, boolean];
+  /** Enables/disables launch at login (quiet start); returns the resulting real state. Rejects with an error string. */
+  autostart_set: [{ enabled: boolean }, boolean];
 
   /** Full PKCE flow: opens browser, listens on 127.0.0.1:3000/callback, exchanges code, persists tokens. Rejects on error / 5 min timeout. */
   spotify_login: [{ clientId: string }, void];
