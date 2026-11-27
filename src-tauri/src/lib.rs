@@ -42,6 +42,7 @@ pub fn run() {
             auth::spotify_login,
             auth::spotify_token,
             auth::spotify_logout,
+            auth::spotify_can_control,
             cache::cache_read,
             cache::cache_write,
             fonts::list_fonts,
@@ -52,6 +53,8 @@ pub fn run() {
             wallpaper::desktop_backdrop,
             context_menu::widget_menu,
             context_menu::widget_set_hit_rect,
+            context_menu::widget_set_hot_rect,
+            context_menu::widget_set_playing,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

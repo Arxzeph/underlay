@@ -1,5 +1,6 @@
 import type {
   AuthState,
+  ControlResult,
   CoreEvents,
   CoreSnapshot,
   Lyrics,
@@ -7,6 +8,7 @@ import type {
   LyricsState,
   Mood,
   PlaybackState,
+  PlayerCommand,
   SyncFrame,
   Track,
 } from "../types";
@@ -15,7 +17,7 @@ import { Emitter } from "./emitter";
 import { extractAccent } from "./accent";
 import { analyzeArt, inferMood, type ArtStats } from "./mood";
 import { findLyrics } from "./lrclib";
-import { fetchNowPlaying, type NowPlayingResult } from "./spotify";
+import { fetchNowPlaying, sendPlayerCommand, type NowPlayingResult } from "./spotify";
 import {
   readLyricsCache,
   readTranslationCache,
@@ -37,6 +39,9 @@ const MAX_BACKOFF_MS = 30000;
 const BACKOFF_BASE_MS = 2000;
 const LYRIC_RETRY_BASE_MS = 5000;
 const LYRIC_MAX_RETRIES = 3;
+/** Spotify reflects a command after a moment: poll this often for a couple of rounds afterwards. */
+const CONTROL_FOLLOW_UP_MS = 600;
+const CONTROL_FOLLOW_UPS = 3;
 
 /** Snapshot of playback as exposed to listeners (no internal residual). */
 function plain(pb: TimedPlayback): PlaybackState {
@@ -73,6 +78,10 @@ class CoreImpl implements LyricsCore {
   private trGen = 0;
   private failures = 0;
   private lyricAttempts = 0;
+  /** performance.now() when the last player command finished; polls started before it are stale. */
+  private controlAt = 0;
+  private followUps = 0;
+  private controlChain: Promise<unknown> = Promise.resolve();
 
   private running = false;
   private session = 0;
@@ -202,6 +211,39 @@ class CoreImpl implements LyricsCore {
     this.refresh();
   }
 
+  control(cmd: PlayerCommand): Promise<ControlResult> {
+    // Serialized, so a quick double-tap of play/pause reaches Spotify in order.
+    const run = this.controlChain.then(() => this.runControl(cmd));
+    this.controlChain = run;
+    return run;
+  }
+
+  private async runControl(cmd: PlayerCommand): Promise<ControlResult> {
+    if (!inTauri || this.auth.status !== "logged-in") return "reconnect";
+    if (!this.pb.track && cmd.kind !== "toggle") return "no-device";
+    const wasPlaying = this.pb.isPlaying;
+    const now = performance.now();
+    // Optimistic: the widget reacts at once instead of on the next poll.
+    if (cmd.kind === "toggle" && this.pb.track) {
+      this.pb = { track: this.pb.track, isPlaying: !wasPlaying, progressMs: positionAt(this.pb, now, 0), sampledAt: now };
+      this.emitter.emit("playback", plain(this.pb));
+    } else if (cmd.kind === "seek" && this.pb.track) {
+      const max = this.pb.track.durationMs > 0 ? this.pb.track.durationMs : Infinity;
+      this.pb = { track: this.pb.track, isPlaying: this.pb.isPlaying, progressMs: Math.min(max, Math.max(0, cmd.positionMs)), sampledAt: now };
+      this.hint = 0;
+      this.emitter.emit("playback", plain(this.pb));
+    }
+    const result = await sendPlayerCommand(this.clientId, cmd, wasPlaying);
+    this.controlAt = performance.now();
+    this.followUps = result === "ok" ? CONTROL_FOLLOW_UPS : 0;
+    // Success: confirm soon. Failure: re-poll now, which undoes the optimistic change.
+    if (this.running) {
+      if (this.polling) this.pendingNow = true;
+      else this.schedule(result === "ok" ? CONTROL_FOLLOW_UP_MS / 2 : 0);
+    }
+    return result;
+  }
+
   /* ---------------------------------------------------------------- polling */
 
   private refresh(): void {
@@ -247,6 +289,10 @@ class CoreImpl implements LyricsCore {
     }
     const immediate = this.pendingNow;
     this.pendingNow = false;
+    if (this.followUps > 0) {
+      this.followUps--;
+      delay = Math.min(delay, CONTROL_FOLLOW_UP_MS);
+    }
     if (this.running) this.schedule(immediate ? 0 : delay);
   }
 
@@ -256,6 +302,8 @@ class CoreImpl implements LyricsCore {
       ? await fetchNowPlaying(this.clientId)
       : { kind: "logged-out" };
     const t1 = performance.now();
+    // Started before a player command landed: it may describe the old state. Ask again.
+    if (t0 < this.controlAt) return 0;
     // RTT midpoint: the response reflects the server state roughly halfway through the round trip.
     return this.apply(result, (t0 + t1) / 2);
   }

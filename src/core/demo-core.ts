@@ -1,4 +1,4 @@
-import type { AuthState, CoreEvents, CoreSnapshot, Lyrics, LyricsCore, LyricLine, SyncFrame, Track } from "../types";
+import type { AuthState, ControlResult, CoreEvents, CoreSnapshot, Lyrics, LyricsCore, LyricLine, PlayerCommand, SyncFrame, Track } from "../types";
 import { Emitter } from "./emitter";
 import { buildLines, type LineEntry } from "./lrc-parser";
 import { fillFrame } from "./sync";
@@ -54,6 +54,8 @@ class DemoCoreImpl implements LyricsCore {
   private trOpts = { translation: true, romanization: true, targetLang: "en" };
   private lyrics: Lyrics = this.makeLyrics();
   private origin = 0;
+  /** Position held while the preview's play/pause button has the demo paused, else null. */
+  private pausedAt: number | null = null;
   private offset = 0;
   private hint = 0;
   private running = false;
@@ -76,8 +78,32 @@ class DemoCoreImpl implements LyricsCore {
     this.running = false;
   }
 
+  /** Offset-free position. */
+  private basePos(now: number): number {
+    return this.pausedAt ?? mod(now - this.origin, DEMO_DURATION_MS);
+  }
+
   private positionAt(now: number): number {
-    return mod(now - this.origin + this.offset, DEMO_DURATION_MS);
+    return mod(this.basePos(now) + this.offset, DEMO_DURATION_MS);
+  }
+
+  /** Play/pause and seek work locally so the preview's controls can be tried; next/previous restart. */
+  async control(cmd: PlayerCommand): Promise<ControlResult> {
+    const now = performance.now();
+    if (cmd.kind === "toggle") {
+      if (this.pausedAt === null) this.pausedAt = this.basePos(now);
+      else {
+        this.origin = now - this.pausedAt;
+        this.pausedAt = null;
+      }
+    } else {
+      const to = cmd.kind === "seek" ? mod(cmd.positionMs, DEMO_DURATION_MS) : 0;
+      if (this.pausedAt === null) this.origin = now - to;
+      else this.pausedAt = to;
+      this.hint = 0;
+    }
+    this.emitter.emit("playback", this.getSnapshot().playback);
+    return "ok";
   }
 
   getSnapshot(): CoreSnapshot {
@@ -85,7 +111,7 @@ class DemoCoreImpl implements LyricsCore {
     const auth: AuthState = { status: "logged-in" };
     return {
       auth,
-      playback: { track: DEMO_TRACK, isPlaying: true, progressMs: mod(now - this.origin, DEMO_DURATION_MS), sampledAt: now },
+      playback: { track: DEMO_TRACK, isPlaying: this.pausedAt === null, progressMs: this.basePos(now), sampledAt: now },
       lyrics: { status: "ready", lyrics: this.lyrics },
       accent: null,
       mood: "dreamy",
@@ -94,7 +120,7 @@ class DemoCoreImpl implements LyricsCore {
 
   /** Returns the shared frame object (valid until the next call). */
   getFrame(now: number = performance.now()): SyncFrame {
-    this.hint = fillFrame(this.frame, this.positionAt(now), DEMO_DURATION_MS, true, this.lyrics, this.hint);
+    this.hint = fillFrame(this.frame, this.positionAt(now), DEMO_DURATION_MS, this.pausedAt === null, this.lyrics, this.hint);
     return this.frame;
   }
 

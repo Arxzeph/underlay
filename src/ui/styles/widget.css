@@ -62,12 +62,14 @@ body.widget-body #app {
    phases, lw-xf-out drives the dip. The edit outline is deliberately not faded. */
 .lw-root.lw-xf .lw-stage,
 .lw-root.lw-xf .lw-meta,
+.lw-root.lw-xf .lw-ctl,
 .lw-root.lw-xf .lw-bar {
   transition: opacity var(--lw-xf, 160ms) ease;
 }
 
 .lw-root.lw-xf-out .lw-stage,
 .lw-root.lw-xf-out .lw-meta,
+.lw-root.lw-xf-out .lw-ctl,
 .lw-root.lw-xf-out .lw-bar {
   opacity: 0;
 }
@@ -285,14 +287,130 @@ body.widget-body #app {
   object-fit: cover;
 }
 
+/* Playback controls: invisible until the pointer is over the widget, space always reserved so the
+   lyrics never jump when they appear. Icons align optically with the text edge. */
+.lw-ctl {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 4px;
+  height: 32px;
+  margin: 8px -7px 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+.lw-ctl[data-align="center"] {
+  justify-content: center;
+}
+
+.lw-ctl[data-align="right"] {
+  justify-content: flex-end;
+}
+
+.lw-root.lw-over .lw-ctl {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* A failure notice takes the control row's place while it shows. */
+.lw-root:has(.lw-note.lw-on) .lw-ctl {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lw-btn {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lw-active);
+  opacity: 0.72;
+  cursor: pointer;
+  -webkit-text-stroke: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+  transition: opacity 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+
+.lw-btn:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.lw-btn:active {
+  transform: scale(0.94);
+}
+
+.lw-btn:focus-visible {
+  outline: 1.5px solid currentColor;
+  outline-offset: 1px;
+}
+
+/* 2 units of a 24-unit box at 18 px = 1.5 px. */
+.lw-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lw-note {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 32px;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
+  line-height: 1.4;
+  -webkit-text-stroke: 0;
+  color: var(--lw-active);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+.lw-note.lw-on {
+  opacity: 0.8;
+}
+
+/* The bar element is a 16 px tall hit area; the visible line sits centered in it. */
 .lw-bar {
   position: absolute;
   left: 24px;
   right: 24px;
-  bottom: 12px;
+  bottom: 4px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+}
+
+.lw-bar.lw-seekable {
+  cursor: pointer;
+}
+
+.lw-bar-line {
+  width: 100%;
   height: 1.5px;
+  border-radius: 2px;
   background: rgba(255, 255, 255, 0.08);
   overflow: hidden;
+  transition: height 160ms ease, background-color 160ms ease;
+}
+
+.lw-root.lw-over .lw-bar.lw-seekable .lw-bar-line,
+.lw-bar.lw-scrub .lw-bar-line {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .lw-bar-fill {
@@ -302,9 +420,15 @@ body.widget-body #app {
   opacity: 0.5;
   transform-origin: 0 50%;
   transform: scaleX(0);
+  transition: opacity 160ms ease;
 }
 
-.lw-root[data-align="right"] .lw-bar-fill {
+.lw-root.lw-over .lw-bar.lw-seekable .lw-bar-fill,
+.lw-bar.lw-scrub .lw-bar-fill {
+  opacity: 0.85;
+}
+
+.lw-bar[data-align="right"] .lw-bar-fill {
   transform-origin: 100% 50%;
 }
 

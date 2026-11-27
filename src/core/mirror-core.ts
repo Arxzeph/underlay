@@ -1,5 +1,5 @@
-import type { AuthState, CoreEvents, CoreSnapshot, LyricsCore, LyricsState, Mood, PlaybackState, SyncFrame } from "../types";
-import { call, inTauri, onEvent } from "../ipc";
+import type { AuthState, ControlResult, CoreEvents, CoreSnapshot, LyricsCore, LyricsState, Mood, PlaybackState, PlayerCommand, SyncFrame } from "../types";
+import { call, emitEvent, inTauri, onEvent } from "../ipc";
 import { Emitter } from "./emitter";
 import { fillFrame, positionAt, reconcilePlayback, type TimedPlayback } from "./sync";
 import { errorMessage } from "./util";
@@ -140,6 +140,17 @@ class MirrorCoreImpl implements LyricsCore {
       return;
     }
     this.setAuth({ status: "logged-out" });
+  }
+
+  /** Forwarded to the widget, which runs it on the real core (and shows any failure there). */
+  async control(cmd: PlayerCommand): Promise<ControlResult> {
+    if (!inTauri) return "error";
+    try {
+      await emitEvent("player://command", cmd);
+      return "ok";
+    } catch {
+      return "error";
+    }
   }
 
   private onSnapshot(s: SnapshotPayload): void {

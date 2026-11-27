@@ -1,12 +1,17 @@
 use tauri::image::Image;
-use tauri::menu::{CheckMenuItem, CheckMenuItemBuilder, Menu, MenuItemBuilder, PredefinedMenuItem};
+use tauri::menu::{
+    CheckMenuItem, CheckMenuItemBuilder, Menu, MenuItem, MenuItemBuilder, PredefinedMenuItem,
+};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, AppHandle, Manager, Wry};
 
 use crate::settings;
 
-/// Tray check items kept in managed state so settings_save can update their checkmarks.
+/// Tray items kept in managed state so their checkmarks and labels can follow the app's state.
 pub struct TrayItems {
+    pub toggle: MenuItem<Wry>,
+    pub next: MenuItem<Wry>,
+    pub previous: MenuItem<Wry>,
     pub lock: CheckMenuItem<Wry>,
     pub click_through: CheckMenuItem<Wry>,
     pub autostart: CheckMenuItem<Wry>,
@@ -18,6 +23,14 @@ pub fn setup(app: &App) -> tauri::Result<()> {
     let (locked, click_through) = settings::read_window_flags(handle);
 
     let settings_item = MenuItemBuilder::with_id("settings", "Settings").build(app)?;
+    // Playback follows widget_set_playing; nothing is known to be playing at startup.
+    let toggle_item = MenuItemBuilder::with_id("player_toggle", "Play").build(app)?;
+    let next_item = MenuItemBuilder::with_id("player_next", "Next")
+        .enabled(false)
+        .build(app)?;
+    let previous_item = MenuItemBuilder::with_id("player_previous", "Previous")
+        .enabled(false)
+        .build(app)?;
     let lock_item = CheckMenuItemBuilder::with_id("lock", "Lock position")
         .checked(locked)
         .build(app)?;
@@ -31,6 +44,10 @@ pub fn setup(app: &App) -> tauri::Result<()> {
     let menu = Menu::with_items(
         app,
         &[
+            &toggle_item,
+            &next_item,
+            &previous_item,
+            &PredefinedMenuItem::separator(app)?,
             &settings_item,
             &PredefinedMenuItem::separator(app)?,
             &lock_item,
@@ -49,6 +66,9 @@ pub fn setup(app: &App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "settings" => log_err("open settings", crate::windows::show_settings(app)),
+            "player_toggle" => crate::context_menu::send_player_command(app, "toggle"),
+            "player_next" => crate::context_menu::send_player_command(app, "next"),
+            "player_previous" => crate::context_menu::send_player_command(app, "previous"),
             "lock" => log_err("toggle lock", settings::toggle_window_flag(app, "locked")),
             "click_through" => log_err(
                 "toggle click-through",
@@ -80,6 +100,9 @@ pub fn setup(app: &App) -> tauri::Result<()> {
         .build(app)?;
 
     app.manage(TrayItems {
+        toggle: toggle_item,
+        next: next_item,
+        previous: previous_item,
         lock: lock_item,
         click_through: click_item,
         autostart: autostart_item,
@@ -122,5 +145,24 @@ pub fn sync_autostart(app: &AppHandle, enabled: bool) {
 fn log_err<T>(what: &str, result: Result<T, String>) {
     if let Err(e) = result {
         eprintln!("{what}: {e}");
+    }
+}
+
+/// Updates the tray playback items: Play/Pause label, Next/Previous enabled while a track is loaded.
+pub fn sync_playing(app: &AppHandle, playing: Option<bool>) {
+    let Some(items) = app.try_state::<TrayItems>() else {
+        return;
+    };
+    let label = crate::context_menu::toggle_label(playing);
+    log_err(
+        "tray play/pause",
+        items.toggle.set_text(label).map_err(|e| e.to_string()),
+    );
+    for item in [&items.next, &items.previous] {
+        log_err(
+            "tray next/previous",
+            item.set_enabled(playing.is_some())
+                .map_err(|e| e.to_string()),
+        );
     }
 }

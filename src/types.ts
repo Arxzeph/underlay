@@ -74,6 +74,17 @@ export interface AuthState {
   error?: string;
 }
 
+/** A playback command for Spotify (needs Premium and the user-modify-playback-state scope). */
+export type PlayerCommand =
+  | { kind: "toggle" }
+  | { kind: "next" }
+  | { kind: "previous" }
+  /** Absolute track position, offset-free. */
+  | { kind: "seek"; positionMs: number };
+
+/** Outcome of a PlayerCommand. "reconnect" = the login predates playback control (missing scope). */
+export type ControlResult = "ok" | "reconnect" | "premium" | "no-device" | "error";
+
 /** What the renderer reads every animation frame. */
 export interface SyncFrame {
   /** Interpolated playback position with user offset applied (ms). */
@@ -126,6 +137,8 @@ export interface LyricsCore {
   setTranslation(opts: { translation: boolean; romanization: boolean; targetLang: string }): void;
   login(): Promise<void>;
   logout(): Promise<void>;
+  /** Sends a playback command; the core updates its state optimistically and re-polls. Never rejects. */
+  control(cmd: PlayerCommand): Promise<ControlResult>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -197,6 +210,8 @@ export interface Settings {
     trackLabel: boolean;
     progressBar: boolean;
     albumArt: boolean;
+    /** Previous / play-pause / next buttons, shown while the pointer is over the widget. */
+    controls: boolean;
   };
   animation: {
     enabled: boolean;
@@ -252,6 +267,8 @@ export interface Commands {
   /** Valid access token (refreshing if <60s left), or null if not logged in / refresh failed. */
   spotify_token: [{ clientId: string }, string | null];
   spotify_logout: [Record<string, never>, void];
+  /** Whether the stored login was granted playback control (logins from before it was added were not). */
+  spotify_can_control: [Record<string, never>, boolean];
 
   /** Lyrics cache in app cache dir. Key is sanitized by Rust. */
   cache_read: [{ key: string }, string | null];
@@ -283,6 +300,13 @@ export interface Commands {
    * shows nothing. While click-through, right-clicks inside this rect open the widget menu.
    */
   widget_set_hit_rect: [{ rect: { x: number; y: number; w: number; h: number } | null }, void];
+  /**
+   * Where the widget's interactive controls (buttons, progress bar) are, same units as the hit rect.
+   * While click-through, the widget takes the mouse only while the pointer is inside this rect.
+   */
+  widget_set_hot_rect: [{ rect: { x: number; y: number; w: number; h: number } | null }, void];
+  /** Playback state for the tray / right-click menu labels. null = nothing playing. */
+  widget_set_playing: [{ playing: boolean | null }, void];
 }
 
 export interface LogicalRect {
@@ -308,6 +332,10 @@ export interface AppEvents {
   /** Rust -> all windows after login/logout/refresh failure. */
   "auth://changed": { loggedIn: boolean };
   /** Widget window -> all windows, 1 Hz plus on every change. Used by createMirrorCore(). */
+  /** Tray, widget menu or settings preview -> widget window, which runs it on the real core. */
+  "player://command": PlayerCommand;
+  /** Rust -> widget while click-through: whether the pointer is over the widget's content. */
+  "widget://pointer": boolean;
   "core://snapshot": CoreSnapshot & { /** Date.now() when emitted, for cross-window interpolation. */ wallClock: number };
 }
 
@@ -333,6 +361,10 @@ export interface WidgetRenderer {
   setEditMode(on: boolean): void;
   /** Screen side the widget sits on (used when display.followScreenSide is on). */
   setScreenSide(side: ScreenSide): void;
+  /** Pointer over the content while click-through (reported natively; the webview sees no mouse). */
+  setPointerOver(over: boolean): void;
+  /** Shows a short transient message under the lyrics. */
+  notify(text: string): void;
   destroy(): void;
 }
 

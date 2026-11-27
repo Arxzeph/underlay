@@ -1,5 +1,5 @@
 import { applyPreset, DEFAULT_SETTINGS, toPreset } from "../../../settings";
-import { call } from "../../../ipc";
+import { call, inTauri } from "../../../ipc";
 import type { CoreSnapshot } from "../../../types";
 import { button, row } from "../controls";
 import type { Ctx } from "../context";
@@ -32,6 +32,29 @@ export function accountSection(ctx: Ctx): HTMLElement {
   const errorEl = h("div", "status-error", "");
   const actions = h("div", "account-buttons");
   const core = ctx.mirror;
+  // Logins from before playback controls existed lack the permission; offer a one-click reconnect.
+  const controlRow = row(
+    "Playback controls",
+    button("Reconnect", "secondary", () => void run(() => core.login())),
+    "Your Spotify login predates playback controls. Reconnect once to allow them",
+  );
+  controlRow.style.display = "none";
+  let checkSeq = 0;
+  const checkControl = (loggedIn: boolean) => {
+    const seq = ++checkSeq;
+    if (!loggedIn || !inTauri) {
+      controlRow.style.display = "none";
+      return;
+    }
+    call("spotify_can_control", {}).then(
+      (ok) => {
+        if (seq === checkSeq) controlRow.style.display = ok ? "none" : "";
+      },
+      () => {
+        if (seq === checkSeq) controlRow.style.display = "none";
+      },
+    );
+  };
 
   const paint = () => {
     const snap = core.getSnapshot();
@@ -39,6 +62,7 @@ export function accountSection(ctx: Ctx): HTMLElement {
     errorEl.textContent = snap.auth.status === "error" ? snap.auth.error ?? "Login failed" : "";
     actions.replaceChildren();
     const busy = snap.auth.status === "logging-in";
+    checkControl(snap.auth.status === "logged-in");
     if (snap.auth.status === "logged-in") {
       actions.append(button("Disconnect", "secondary", () => void run(() => core.logout())));
     } else {
@@ -66,7 +90,7 @@ export function accountSection(ctx: Ctx): HTMLElement {
   });
   paint();
 
-  return section("account", "Account", row("Spotify", h("div", "account-actions", statusEl, actions)), errorEl);
+  return section("account", "Account", row("Spotify", h("div", "account-actions", statusEl, actions)), errorEl, controlRow);
 }
 
 /** Presets section: export / import, built-in looks, reset to defaults with inline confirm. */

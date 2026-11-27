@@ -19,7 +19,10 @@ use crate::settings::write_atomic;
 
 const REDIRECT_URI: &str = "http://127.0.0.1:3000/callback";
 const CALLBACK_PORT: u16 = 3000;
-const SCOPES: &str = "user-read-currently-playing user-read-playback-state";
+const SCOPES: &str =
+    "user-read-currently-playing user-read-playback-state user-modify-playback-state";
+/// Needed for play/pause, next/previous and seek; logins from before controls existed lack it.
+const CONTROL_SCOPE: &str = "user-modify-playback-state";
 const AUTHORIZE_URL: &str = "https://accounts.spotify.com/authorize";
 const TOKEN_URL: &str = "https://accounts.spotify.com/api/token";
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
@@ -48,6 +51,9 @@ struct Tokens {
     access_token: String,
     refresh_token: Option<String>,
     expires_at_unix: u64,
+    /// Space-separated scopes Spotify granted. Absent in tokens saved before it was recorded.
+    #[serde(default)]
+    scope: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -55,6 +61,8 @@ struct TokenResponse {
     access_token: String,
     refresh_token: Option<String>,
     expires_in: u64,
+    #[serde(default)]
+    scope: Option<String>,
 }
 
 fn now_unix() -> u64 {
@@ -307,6 +315,7 @@ async fn exchange_code(client_id: &str, code: &str, verifier: &str) -> Result<To
         access_token: parsed.access_token,
         refresh_token: parsed.refresh_token,
         expires_at_unix: now_unix() + parsed.expires_in,
+        scope: parsed.scope,
     })
 }
 
@@ -341,6 +350,7 @@ async fn refresh_access_token(
         access_token: parsed.access_token,
         refresh_token: parsed.refresh_token,
         expires_at_unix: now_unix() + parsed.expires_in,
+        scope: parsed.scope,
     }))
 }
 
@@ -414,6 +424,9 @@ pub async fn spotify_token(app: AppHandle, client_id: String) -> Result<Option<S
             if fresh.refresh_token.is_none() {
                 fresh.refresh_token = Some(refresh_token);
             }
+            if fresh.scope.is_none() {
+                fresh.scope = tokens.scope.clone();
+            }
             save_tokens(&app, &fresh)?;
             Ok(Some(fresh.access_token))
         }
@@ -433,4 +446,12 @@ pub async fn spotify_logout(app: AppHandle) -> Result<(), String> {
     delete_tokens(&app)?;
     emit_auth(&app, false);
     Ok(())
+}
+
+/// Whether the stored login may control playback (granted the user-modify-playback-state scope).
+#[tauri::command]
+pub fn spotify_can_control(app: AppHandle) -> Result<bool, String> {
+    Ok(load_tokens(&app)?
+        .and_then(|t| t.scope)
+        .is_some_and(|scope| scope.split_whitespace().any(|s| s == CONTROL_SCOPE)))
 }

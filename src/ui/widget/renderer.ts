@@ -1,7 +1,18 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { inTauri } from "../../ipc";
 import { effectiveAlign, effectiveFontFamily } from "../../settings";
-import type { Align, LyricLine, Lyrics, LyricsCore, Mood, ScreenSide, Settings, WidgetRenderer } from "../../types";
+import type {
+  Align,
+  ControlResult,
+  LyricLine,
+  Lyrics,
+  LyricsCore,
+  Mood,
+  PlayerCommand,
+  ScreenSide,
+  Settings,
+  WidgetRenderer,
+} from "../../types";
 import { computeVars } from "./vars";
 
 type Kind = "lines" | "disconnected" | "instrumental" | "fallback" | "empty";
@@ -31,6 +42,43 @@ const XF_SIDE_MS = 90;
 const XF_FONT_MS = 160;
 /** Longest a font swap waits for the new face to load before fading back in anyway. */
 const FONT_WAIT_MS = 600;
+
+/** Controls stay up this long after the pointer leaves, so moving between lines and buttons never flickers. */
+const OVER_LINGER_MS = 700;
+const NOTE_MS = 3200;
+
+/** What to tell the user when a playback command fails; null when it worked. */
+export function controlFailureText(r: ControlResult): string | null {
+  switch (r) {
+    case "ok":
+      return null;
+    case "reconnect":
+      return "Reconnect Spotify in Underlay settings to use playback controls";
+    case "premium":
+      return "Playback controls need Spotify Premium";
+    case "no-device":
+      return "Nothing is playing on Spotify";
+    case "error":
+      return "Spotify did not respond, try again";
+  }
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+/** 24-unit line icons (1.5 px stroke at 18 px), drawn in currentColor. */
+const ICONS = {
+  previous: '<path d="M18 19 8.5 12 18 5Z"/><path d="M6 5v14"/>',
+  next: '<path d="M6 5l9.5 7L6 19Z"/><path d="M18 5v14"/>',
+  play: '<path d="M7 4.5 19 12 7 19.5Z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+} as const;
+
+function icon(name: keyof typeof ICONS): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = ICONS[name];
+  return svg;
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -130,9 +178,41 @@ export function createRenderer(
   // DOM order is art, text; right alignment mirrors it in CSS (row-reverse) so the art hugs the edge.
   meta.append(art, metaText);
 
+  const ctl = el("div", "lw-ctl");
+  // Transport controls read left-to-right in every script.
+  ctl.dir = "ltr";
+  const ctlButton = (label: string, name: keyof typeof ICONS, cmd: PlayerCommand) => {
+    const b = el("button", "lw-btn");
+    b.type = "button";
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    b.append(icon(name));
+    b.addEventListener("click", () => send(cmd));
+    return b;
+  };
+  const prevBtn = ctlButton("Previous", "previous", { kind: "previous" });
+  const playBtn = ctlButton("Pause", "pause", { kind: "toggle" });
+  const nextBtn = ctlButton("Next", "next", { kind: "next" });
+  ctl.append(prevBtn, playBtn, nextBtn);
+  let shownPlaying: boolean | null = null;
+
+  const note = el("div", "lw-note");
+  note.dir = "auto";
+  let noteTimer: ReturnType<typeof setTimeout> | undefined;
+
   const bar = el("div", "lw-bar");
+  const barLine = el("div", "lw-bar-line");
   const barFill = el("div", "lw-bar-fill");
-  bar.append(barFill);
+  barLine.append(barFill);
+  bar.append(barLine);
+  /** 0..1 while the progress bar is being dragged; the bar shows it instead of playback. */
+  let scrub: number | null = null;
+
+  // Pointer over the content: natively (webview gets the mouse) or reported by Rust while click-through.
+  let overNative = false;
+  let overHook = false;
+  let overShown = false;
+  let overTimer: ReturnType<typeof setTimeout> | undefined;
 
   const edit = el("div", "lw-edit");
   const hint = el("div", "lw-edit-hint");
@@ -140,7 +220,7 @@ export function createRenderer(
   const grip = el("div", "lw-grip");
   edit.append(hint, grip);
 
-  wrap.append(stage, meta, bar, edit);
+  wrap.append(stage, meta, ctl, note, bar, edit);
   root.append(wrap);
 
   /* ---------------- settings -> CSS ---------------- */
@@ -152,12 +232,108 @@ export function createRenderer(
     wrap.dataset.align = align;
     meta.dataset.align = align;
     stateBox.style.textAlign = align;
-    bar.style.display = s.content.progressBar ? "" : "none";
+    bar.dataset.align = align;
+    ctl.dataset.align = align;
+    note.style.textAlign = align;
+    refreshControls();
     if (s.display.mode === "single") track.style.transform = "";
     snapTrack = true;
     lastMetaKey = "";
     needApply = true;
   }
+
+  /* ---------------- playback controls + seek ---------------- */
+  function send(cmd: PlayerCommand): void {
+    void curCore.control(cmd).then((r) => {
+      const text = controlFailureText(r);
+      if (text) showNote(text);
+    });
+  }
+
+  function showNote(text: string): void {
+    note.textContent = text;
+    note.classList.add("lw-on");
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => note.classList.remove("lw-on"), NOTE_MS);
+  }
+
+  /** While click-through the webview only sees the mouse over the controls, so Rust reports hover. */
+  function passthrough(): boolean {
+    return !preview && s.window.locked && s.window.clickThrough;
+  }
+
+  function updateOver(): void {
+    const over = passthrough() ? overHook || overNative : overNative;
+    clearTimeout(overTimer);
+    if (over) {
+      if (!overShown) {
+        overShown = true;
+        wrap.classList.add("lw-over");
+      }
+    } else if (overShown) {
+      overTimer = setTimeout(() => {
+        overShown = false;
+        wrap.classList.remove("lw-over");
+      }, OVER_LINGER_MS);
+    }
+  }
+
+  /** Shows/hides the control row and progress bar and keeps the play/pause icon current. */
+  function refreshControls(): void {
+    const hasTrack = snap.playback.track !== null && lastKind !== "disconnected";
+    ctl.style.display = s.content.controls && hasTrack ? "" : "none";
+    bar.style.display = s.content.progressBar ? "" : "none";
+    bar.classList.toggle("lw-seekable", hasTrack);
+    const playing = snap.playback.isPlaying;
+    if (playing !== shownPlaying) {
+      shownPlaying = playing;
+      playBtn.replaceChildren(icon(playing ? "pause" : "play"));
+      const label = playing ? "Pause" : "Play";
+      playBtn.setAttribute("aria-label", label);
+      playBtn.title = label;
+    }
+  }
+
+  function barFraction(clientX: number): number {
+    const r = barLine.getBoundingClientRect();
+    if (r.width <= 0) return 0;
+    const f = bar.dataset.align === "right" ? (r.right - clientX) / r.width : (clientX - r.left) / r.width;
+    return Math.min(1, Math.max(0, f));
+  }
+
+  bar.addEventListener("pointerdown", (e: PointerEvent) => {
+    if (e.button !== 0 || !snap.playback.track) return;
+    e.preventDefault();
+    bar.setPointerCapture(e.pointerId);
+    scrub = barFraction(e.clientX);
+    bar.classList.add("lw-scrub");
+  });
+  bar.addEventListener("pointermove", (e: PointerEvent) => {
+    if (scrub !== null) scrub = barFraction(e.clientX);
+  });
+  const endScrub = (commit: boolean) => {
+    if (scrub === null) return;
+    const f = scrub;
+    scrub = null;
+    bar.classList.remove("lw-scrub");
+    const t = snap.playback.track;
+    if (commit && t && t.durationMs > 0) send({ kind: "seek", positionMs: f * t.durationMs });
+  };
+  bar.addEventListener("pointerup", () => endScrub(true));
+  bar.addEventListener("pointercancel", () => endScrub(false));
+  // The edit-mode handler below must not turn a press on the controls into a window drag.
+  ctl.addEventListener("mousedown", (e) => e.stopPropagation());
+  bar.addEventListener("mousedown", (e) => e.stopPropagation());
+
+  const hoverTarget = preview ? wrap : document.documentElement;
+  hoverTarget.addEventListener("mouseenter", () => {
+    overNative = true;
+    updateOver();
+  });
+  hoverTarget.addEventListener("mouseleave", () => {
+    overNative = false;
+    updateOver();
+  });
 
   /* ---------------- crossfade (side / mood font swaps) ---------------- */
   /** Whether a swap is worth hiding: something is on screen and motion is on. */
@@ -407,6 +583,7 @@ export function createRenderer(
     }
     lastActive = -2;
     needApply = true;
+    refreshControls();
   }
 
   /* ---------------- meta (track label, art) ---------------- */
@@ -446,6 +623,7 @@ export function createRenderer(
     if (snap.lyrics.status === "loading" && prevStatus !== "loading") loadingSince = performance.now();
     if (snap.lyrics.status !== "loading") loadingSince = 0;
     refreshMeta();
+    refreshControls();
   }
 
   function subscribe(c: LyricsCore): void {
@@ -513,7 +691,7 @@ export function createRenderer(
     }
 
     if (s.content.progressBar && snap.playback.track) {
-      const pr = f.trackProgress;
+      const pr = scrub ?? f.trackProgress;
       if (Math.abs(pr - lastProgress) > 0.0005) {
         lastProgress = pr;
         barFill.style.transform = `scaleX(${pr.toFixed(4)})`;
@@ -574,6 +752,13 @@ export function createRenderer(
       wantSide = next;
       syncSide();
     },
+    setPointerOver(over: boolean): void {
+      overHook = over;
+      updateOver();
+    },
+    notify(text: string): void {
+      showNote(text);
+    },
     setEditMode(on: boolean): void {
       editMode = on;
       edit.classList.toggle("lw-on", on && !preview);
@@ -582,6 +767,8 @@ export function createRenderer(
       destroyed = true;
       cancelAnimationFrame(raf);
       clearTimeout(xfTimer);
+      clearTimeout(overTimer);
+      clearTimeout(noteTimer);
       document.fonts.removeEventListener("loadingdone", onFontsLoaded);
       ro.disconnect();
       unsubs.forEach((u) => u());

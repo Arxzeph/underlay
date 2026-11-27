@@ -85,7 +85,7 @@ export function layoutSection(ctx: Ctx): HTMLElement {
   );
 }
 
-/** Content section: translation, romanization, track label, progress bar, album art. */
+/** Content section: translation, romanization, track label, controls, progress bar, album art. */
 export function contentSection(ctx: Ctx): HTMLElement {
   const s = ctx.get();
   const c = s.content;
@@ -108,7 +108,20 @@ export function contentSection(ctx: Ctx): HTMLElement {
     ),
     rowIf(ctx, "Romanization", toggle(c.romanization, "romanization", (v) => ctx.commit((x) => (x.content.romanization = v))), undefined, "Latin transliteration under the line"),
     rowIf(ctx, "Track label", toggle(c.trackLabel, "track label", (v) => ctx.commit((x) => (x.content.trackLabel = v)))),
-    rowIf(ctx, "Progress bar", toggle(c.progressBar, "progress bar", (v) => ctx.commit((x) => (x.content.progressBar = v)))),
+    rowIf(
+      ctx,
+      "Playback controls",
+      toggle(c.controls, "playback controls", (v) => ctx.commit((x) => (x.content.controls = v))),
+      undefined,
+      "Previous, play and next, shown while the pointer is over the lyrics",
+    ),
+    rowIf(
+      ctx,
+      "Progress bar",
+      toggle(c.progressBar, "progress bar", (v) => ctx.commit((x) => (x.content.progressBar = v))),
+      undefined,
+      "Click or drag it to jump to a point in the song",
+    ),
     rowIf(ctx, "Album art", toggle(c.albumArt, "album art", (v) => ctx.commit((x) => (x.content.albumArt = v))), undefined, "Shown beside the track label"),
   );
 }

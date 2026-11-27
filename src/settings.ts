@@ -42,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
     trackLabel: true,
     progressBar: false,
     albumArt: false,
+    controls: true,
   },
   animation: { enabled: true, transition: "slide", durationMs: 420, easing: "ease-out", inactiveBlurPx: 0.6 },
   behavior: { hideWhenIdle: true, hideOnFullscreen: true, offsetMs: 0, fallbackText: "" },

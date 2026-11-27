@@ -1,5 +1,5 @@
 import { fetch } from "@tauri-apps/plugin-http";
-import type { Track } from "../types";
+import type { ControlResult, PlayerCommand, Track } from "../types";
 import { call } from "../ipc";
 import { errorMessage, isRecord } from "./util";
 
@@ -120,5 +120,68 @@ export async function fetchNowPlaying(clientId: string): Promise<NowPlayingResul
     return { kind: "ok", sample: parseNowPlaying(body) };
   } catch (err) {
     return { kind: "error", message: errorMessage(err) };
+  }
+}
+
+const PLAYER_URL = "https://api.spotify.com/v1/me/player";
+
+function playerRequest(cmd: PlayerCommand, isPlaying: boolean): { method: string; url: string } {
+  switch (cmd.kind) {
+    case "toggle":
+      return { method: "PUT", url: `${PLAYER_URL}/${isPlaying ? "pause" : "play"}` };
+    case "next":
+      return { method: "POST", url: `${PLAYER_URL}/next` };
+    case "previous":
+      return { method: "POST", url: `${PLAYER_URL}/previous` };
+    case "seek":
+      return { method: "PUT", url: `${PLAYER_URL}/seek?position_ms=${Math.max(0, Math.round(cmd.positionMs))}` };
+  }
+}
+
+/** Maps a failed player response to a reason (Spotify's error body names Premium / scope problems). */
+async function controlFailure(res: Awaited<ReturnType<typeof fetch>>): Promise<ControlResult> {
+  let reason = "";
+  let message = "";
+  try {
+    const body: unknown = JSON.parse(await res.text());
+    if (isRecord(body) && isRecord(body.error)) {
+      if (typeof body.error.reason === "string") reason = body.error.reason;
+      if (typeof body.error.message === "string") message = body.error.message;
+    }
+  } catch {
+    // No JSON body.
+  }
+  if (res.status === 404 || reason === "NO_ACTIVE_DEVICE") return "no-device";
+  if (res.status === 403) {
+    if (reason === "PREMIUM_REQUIRED" || /premium/i.test(message)) return "premium";
+    if (/scope/i.test(message)) return "reconnect";
+  }
+  console.warn("[core] player command failed", res.status, reason, message);
+  return "error";
+}
+
+/**
+ * Sends one player command. `isPlaying` picks pause vs play for "toggle". A 401 refetches the
+ * token once. Never throws.
+ */
+export async function sendPlayerCommand(clientId: string, cmd: PlayerCommand, isPlaying: boolean): Promise<ControlResult> {
+  try {
+    const { method, url } = playerRequest(cmd, isPlaying);
+    // Spotify answers 411 to a bodiless PUT/POST without Content-Length; an empty body sets it.
+    const send = (token: string) =>
+      fetch(url, { method, headers: { Authorization: `Bearer ${token}`, "Content-Length": "0" }, body: new Uint8Array(0) });
+    let token = await getAccessToken(clientId);
+    if (!token) return "reconnect";
+    let res = await send(token);
+    if (res.status === 401) {
+      token = await getAccessToken(clientId);
+      if (!token) return "reconnect";
+      res = await send(token);
+    }
+    if (res.ok) return "ok";
+    return await controlFailure(res);
+  } catch (err) {
+    console.warn("[core] player command failed", errorMessage(err));
+    return "error";
   }
 }

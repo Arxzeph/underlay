@@ -176,20 +176,27 @@ pub fn restore_widget(app: &AppHandle) {
     }
 }
 
-/// Applies the effective ignore-cursor-events state: (clickThrough AND locked) OR hidden.
+/// Applies the effective ignore-cursor-events state:
+/// (clickThrough AND locked AND pointer not on the controls) OR hidden.
 fn apply_effective_ignore(app: &AppHandle) {
     let flags = app.state::<WidgetFlags>();
     let passthrough =
         flags.click_through.load(Ordering::SeqCst) && !flags.unlocked.load(Ordering::SeqCst);
     let hidden = flags.hidden.load(Ordering::SeqCst);
-    let ignore = passthrough || hidden;
-    // While click-through and visible, right-clicks on the lyrics are caught by a mouse hook.
-    crate::context_menu::set_catching(passthrough && !hidden);
+    // While click-through and visible, a mouse hook catches right-clicks on the lyrics and
+    // watches the pointer; over the playback controls the widget takes the mouse after all.
+    crate::context_menu::set_catching(app, passthrough && !hidden);
+    let ignore = (passthrough && !crate::context_menu::is_hot()) || hidden;
     if let Some(window) = app.get_webview_window("widget") {
         if let Err(e) = window.set_ignore_cursor_events(ignore) {
             eprintln!("set_ignore_cursor_events: {e}");
         }
     }
+}
+
+/// Re-applies the widget's cursor-event mode (the pointer entered or left the controls).
+pub fn refresh_cursor_mode(app: &AppHandle) {
+    apply_effective_ignore(app);
 }
 
 /// Records the window flags from settings and re-applies the widget's cursor-event mode.
