@@ -1,5 +1,6 @@
 /* Dependency-free test runner for the pure core modules. No Tauri imports. */
 import type { Track } from "../../types";
+import { pickAccent } from "../accent";
 import { cleanTitle, normalize, primaryArtist } from "../clean-title";
 import { parseLrc, plainToLines } from "../lrc-parser";
 import { SLEW_MS, findActiveIndex, positionAt, reconcilePlayback, type TimedPlayback } from "../sync";
@@ -281,6 +282,34 @@ test("drift: track change snaps", () => {
 });
 
 /* ------------------------------------------------------------------ runner */
+
+/* ---------------- album accent ---------------- */
+function image(fill: (i: number) => [number, number, number]): Uint8ClampedArray {
+  const px = new Uint8ClampedArray(48 * 48 * 4);
+  for (let i = 0; i < 48 * 48; i++) px.set([...fill(i), 255], i * 4);
+  return px;
+}
+function hueOf(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  if (d === 0) return 0;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+
+test("accent: dark red cover with a large teal background keeps its red", () => {
+  // 30 % deep red, 70 % dull desaturated teal (The Idol-like).
+  const hex = pickAccent(image((i) => (i % 10 < 3 ? [150, 12, 10] : [70, 95, 92])));
+  if (!hex) throw new Error("expected an accent");
+  const h = hueOf(hex);
+  if (!(h < 20 || h > 340)) throw new Error(`expected red, got ${hex}`);
+});
+
+test("accent: grey / black-and-white cover has none", () => {
+  eq(pickAccent(image((i) => (i % 2 ? [200, 200, 202] : [40, 40, 42]))), null);
+});
 
 let passed = 0;
 const failures: string[] = [];

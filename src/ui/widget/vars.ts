@@ -22,6 +22,38 @@ export function hexA(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a.toFixed(3)})`;
 }
 
+function rgbOf(hex: string): [number, number, number] | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const n = parseInt(m[1]!, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/**
+ * Text color for an album accent: the user's text color tinted toward the accent. Reds and
+ * magentas turn pink when lightened, so they tint less and the glow carries the color.
+ */
+export function tintedText(base: string, accent: string): string {
+  const a = rgbOf(accent);
+  const b = rgbOf(base);
+  if (!a || !b) return accent;
+  const [r, g, bl] = a.map((v) => v / 255) as [number, number, number];
+  const max = Math.max(r, g, bl);
+  const d = max - Math.min(r, g, bl);
+  let hue = 0;
+  if (d > 0) {
+    if (max === r) hue = 60 * (((g - bl) / d) % 6);
+    else if (max === g) hue = 60 * ((bl - r) / d + 2);
+    else hue = 60 * ((r - g) / d + 4);
+  }
+  // 1 at red (about 355 deg), 0 at 90 deg or more away from it.
+  const fromRed = Math.min(Math.abs(hue - 355), 360 - Math.abs(hue - 355));
+  const red = Math.max(0, Math.cos((Math.min(90, fromRed) * Math.PI) / 180));
+  const t = 0.4 - 0.25 * red * red;
+  const mix = (i: number) => Math.round(b[i]! * (1 - t) + a[i]! * t);
+  return `#${[0, 1, 2].map((i) => mix(i).toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** Values the renderer resolves from runtime state (screen side, song mood) rather than settings alone. */
 export interface VarsView {
   /** Effective alignment, see effectiveAlign(). */
@@ -34,7 +66,8 @@ export interface VarsView {
 export function computeVars(s: Settings, accent: string | null, view: VarsView): Record<string, string> {
   const c = s.colors;
   const useAccent = c.useAlbumAccent && accent !== null;
-  const active = useAccent && accent ? accent : c.active;
+  // The accent tints the text (readable on any wallpaper) and colors the glow at full depth.
+  const active = useAccent && accent ? tintedText(c.active, accent) : c.active;
   const shadows: string[] = [];
   if (c.glow.enabled) {
     const gc = c.glow.useAccent && accent ? accent : c.glow.color;

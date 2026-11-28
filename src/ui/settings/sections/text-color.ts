@@ -130,7 +130,7 @@ export function colorSection(ctx: Ctx): HTMLElement {
       "Use album accent",
       toggle(c.useAlbumAccent, "use album accent", (v) => ctx.commit((x) => (x.colors.useAlbumAccent = v))),
       undefined,
-      "Replaces Active with the color taken from the album art",
+      "Tints the text toward the album art color and lets the glow carry it",
     ),
     subhead("Shadow"),
     rowIf(ctx, "Shadow", toggle(c.shadow.enabled, "shadow", (v) => ctx.commit((x) => (x.colors.shadow.enabled = v)))),

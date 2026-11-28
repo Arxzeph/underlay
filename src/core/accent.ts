@@ -1,13 +1,16 @@
 import { loadArtPixels, rgbToHsl } from "./mood";
 
 const SAMPLE_PX = 48;
-const HUE_BINS = 24;
-/** Pixels below this saturation are greys and do not vote. */
-const MIN_SAT = 0.15;
-const MIN_L = 0.25;
-const MAX_L = 0.8;
-/** Output lightness floor so the accent reads on a dark wallpaper. */
-const OUT_MIN_L = 0.62;
+const HUE_BINS = 36;
+/** Pixels less colorful than this (max - min channel) are greys and do not vote. */
+const MIN_CHROMA = 0.08;
+/** A cover needs at least this much colorful weight to have an accent (grey / B&W covers have none). */
+const MIN_WEIGHT = 2;
+/** The accent keeps its depth: vivid, mid lightness. The text is tinted from it in vars.ts. */
+const OUT_MIN_S = 0.55;
+const OUT_MAX_S = 0.95;
+const OUT_MIN_L = 0.48;
+const OUT_MAX_L = 0.62;
 
 const memo = new Map<string, string | null>();
 
@@ -33,10 +36,14 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${to(r)}${to(g)}${to(b)}`;
 }
 
-/** Picks the most saturated hue bin (score = saturation sum, i.e. mean saturation * count). */
-function pickAccent(data: Uint8ClampedArray): string | null {
-  const count = new Float64Array(HUE_BINS);
-  const satSum = new Float64Array(HUE_BINS);
+/**
+ * Picks the cover's signature color: every pixel votes for its hue with weight chroma^2, so the
+ * colors that actually look vivid win (a dark red cover counts; a large grey background does not),
+ * neighbouring hue bins are smoothed so one hue split across a bin edge still wins, and the result
+ * keeps its depth instead of being washed out to a pastel.
+ */
+export function pickAccent(data: Uint8ClampedArray): string | null {
+  const weight = new Float64Array(HUE_BINS);
   const rSum = new Float64Array(HUE_BINS);
   const gSum = new Float64Array(HUE_BINS);
   const bSum = new Float64Array(HUE_BINS);
@@ -46,29 +53,33 @@ function pickAccent(data: Uint8ClampedArray): string | null {
     const r = (data[i] ?? 0) / 255;
     const g = (data[i + 1] ?? 0) / 255;
     const b = (data[i + 2] ?? 0) / 255;
-    const { h, s, l } = rgbToHsl(r, g, b);
-    if (s < MIN_SAT || l < MIN_L || l > MAX_L) continue;
+    const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+    if (chroma < MIN_CHROMA) continue;
+    const { h } = rgbToHsl(r, g, b);
     const bin = Math.min(HUE_BINS - 1, Math.floor((h / 360) * HUE_BINS));
-    count[bin] += 1;
-    satSum[bin] += s;
-    rSum[bin] += r;
-    gSum[bin] += g;
-    bSum[bin] += b;
+    const w = chroma * chroma;
+    weight[bin] += w;
+    rSum[bin] += r * w;
+    gSum[bin] += g * w;
+    bSum[bin] += b * w;
   }
 
   let best = -1;
   let bestScore = 0;
   for (let k = 0; k < HUE_BINS; k++) {
-    if (satSum[k] > bestScore) {
-      bestScore = satSum[k];
+    const score = weight[k]! + 0.5 * (weight[(k + HUE_BINS - 1) % HUE_BINS]! + weight[(k + 1) % HUE_BINS]!);
+    if (score > bestScore) {
+      bestScore = score;
       best = k;
     }
   }
-  if (best < 0) return null;
+  if (best < 0 || weight[best]! < MIN_WEIGHT) return null;
 
-  const n = count[best];
-  const hsl = rgbToHsl(rSum[best] / n, gSum[best] / n, bSum[best] / n);
-  return hslToHex(hsl.h, Math.max(hsl.s, MIN_SAT), Math.max(hsl.l, OUT_MIN_L));
+  const w = weight[best]!;
+  const hsl = rgbToHsl(rSum[best]! / w, gSum[best]! / w, bSum[best]! / w);
+  const s = Math.min(OUT_MAX_S, Math.max(OUT_MIN_S, hsl.s));
+  const l = Math.min(OUT_MAX_L, Math.max(OUT_MIN_L, hsl.l));
+  return hslToHex(hsl.h, s, l);
 }
 
 async function computeAccent(url: string): Promise<string | null> {
