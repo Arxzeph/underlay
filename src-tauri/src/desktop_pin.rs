@@ -37,19 +37,20 @@ mod imp {
         ShowWindow, TranslateMessage, EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, GW_OWNER, HWND_BOTTOM,
         HWND_NOTOPMOST, HWND_TOPMOST, MSG, SET_WINDOW_POS_FLAGS, SWP_NOACTIVATE, SWP_NOMOVE,
         SWP_NOSIZE, SWP_SHOWWINDOW, SW_SHOWNOACTIVATE, WINEVENT_OUTOFCONTEXT, WM_TIMER,
-        WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
     };
 
     /// Raw HWND of the widget window (0 until `start`).
     static WIDGET: AtomicIsize = AtomicIsize::new(0);
-    /// True while the widget is lifted above the desktop.
-    static PINNED: AtomicBool = AtomicBool::new(false);
     /// The widget may sit above other windows because one of our windows took the foreground
     /// (its right-click menu, dragging it): drop it to the bottom on the next foreign foreground.
     static RAISED: AtomicBool = AtomicBool::new(false);
     /// The last foreground that was not a shell surface was the desktop (Show Desktop is active,
     /// or the user is working on the desktop): shell surfaces in front keep the widget lifted.
     static DESKTOP_MODE: AtomicBool = AtomicBool::new(false);
+    /// Whether the widget should currently be lifted above the desktop (the decision; the window
+    /// itself is checked against it on every evaluation).
+    static WANT_PINNED: AtomicBool = AtomicBool::new(false);
 
     pub fn mark_raised() {
         RAISED.store(true, Ordering::SeqCst);
@@ -169,6 +170,14 @@ mod imp {
         }
     }
 
+    /// Whether the widget really is lifted. Read from the window itself every time: a cached flag
+    /// went stale when something else cleared the topmost bit, and Win+D then never lifted it again.
+    fn is_topmost(widget: HWND) -> bool {
+        // SAFETY: plain style query on a valid handle.
+        let ex = unsafe { GetWindowLongPtrW(widget, GWL_EXSTYLE) } as u32;
+        ex & WS_EX_TOPMOST.0 != 0
+    }
+
     fn pin(widget: HWND) {
         // SAFETY: valid window handle, no pointers.
         unsafe {
@@ -181,7 +190,6 @@ mod imp {
                 eprintln!("desktop-pin: raise failed: {e}");
             }
         }
-        PINNED.store(true, Ordering::SeqCst);
     }
 
     fn unpin(widget: HWND) {
@@ -193,7 +201,6 @@ mod imp {
             let _ = SetWindowPos(widget, Some(HWND_NOTOPMOST), 0, 0, 0, 0, KEEP);
             let _ = SetWindowPos(widget, Some(HWND_BOTTOM), 0, 0, 0, 0, KEEP);
         }
-        PINNED.store(false, Ordering::SeqCst);
     }
 
     /// Taskbar, Start, search, tray and notification flyouts, Alt+Tab, menus: shell surfaces that
@@ -226,67 +233,93 @@ mod imp {
         shell_pid != 0 && pid == shell_pid && !is_app_window(hwnd, 0)
     }
 
-    /// Lifts the widget over the desktop layer unless an app window overlaps it.
-    fn pin_unless_covered(widget: HWND) {
-        let pinned = PINNED.load(Ordering::SeqCst);
-        if covered(widget) {
-            // A plain click on the desktop with windows still open: stay behind them.
-            if pinned {
+    /// Makes the window match the wanted state. Compared against the real window every time:
+    /// other code paths (the cursor-mode switch used by the hover controls rewrites the extended
+    /// style) can silently change it, so a cached "pinned" flag went stale.
+    fn enforce(widget: HWND, want_pinned: bool) {
+        WANT_PINNED.store(want_pinned, Ordering::SeqCst);
+        // SAFETY: valid handle.
+        let iconic = unsafe { IsIconic(widget) }.as_bool();
+        let actual = is_topmost(widget);
+        if want_pinned && (!actual || iconic) {
+            pin(widget);
+        } else if !want_pinned && (actual || iconic) {
+            unpin(widget);
+        }
+    }
+
+    /// Re-applies the wanted state unconditionally, after something else rewrote the window's
+    /// styles (the topmost bit may then no longer reflect the window's real z-order band).
+    pub fn reassert() {
+        if let Some(widget) = widget() {
+            if WANT_PINNED.load(Ordering::SeqCst) {
+                pin(widget);
+            } else {
                 unpin(widget);
             }
-        // SAFETY: valid handle.
-        } else if !pinned || unsafe { IsIconic(widget) }.as_bool() {
-            pin(widget);
         }
+    }
+
+    /// Lifted over the desktop layer unless an app window overlaps the widget.
+    fn want_over_desktop(widget: HWND) -> bool {
+        // A plain click on the desktop with windows still open: stay behind them.
+        !covered(widget)
     }
 
     /// Re-evaluates the z-order from the current foreground window.
     fn evaluate() {
         let Some(widget) = widget() else { return };
+        let keep = WANT_PINNED.load(Ordering::SeqCst);
         // SAFETY: plain queries with a valid out-pointer.
         let fg = unsafe { GetForegroundWindow() };
         if fg.is_invalid() {
             // Nothing in front (e.g. a shell flyout just closed): keep showing over the desktop.
-            if DESKTOP_MODE.load(Ordering::SeqCst) {
-                pin_unless_covered(widget);
-            }
+            let want = if DESKTOP_MODE.load(Ordering::SeqCst) {
+                want_over_desktop(widget)
+            } else {
+                keep
+            };
+            enforce(widget, want);
             return;
         }
         if is_desktop(fg) {
             DESKTOP_MODE.store(true, Ordering::SeqCst);
-            pin_unless_covered(widget);
+            enforce(widget, want_over_desktop(widget));
             return;
         }
         let mut pid = 0u32;
         // SAFETY: valid out-pointer to a stack local.
         unsafe { GetWindowThreadProcessId(fg, Some(&mut pid)) };
-        // Own windows (dragging the unlocked widget, its menu, settings) leave the z-order alone
-        // for now, but the widget may have been raised: re-bottom it once focus moves on.
+        // Own windows (dragging the unlocked widget, its menu, settings, its controls): keep the
+        // current state, but the widget may have been raised: re-bottom it once focus moves on.
         if pid == unsafe { GetCurrentProcessId() } {
             RAISED.store(true, Ordering::SeqCst);
             // Win+D pressed again while the widget was the active window: Windows restores the
             // apps and hands the widget the foreground. It must not stay above those apps.
-            if PINNED.load(Ordering::SeqCst) && covered(widget) {
+            let want = keep && !covered(widget);
+            if !want {
                 DESKTOP_MODE.store(false, Ordering::SeqCst);
-                unpin(widget);
             }
+            enforce(widget, want);
             return;
         }
         // The taskbar, Start or a tray flyout after Win+D: the desktop layer is still raised, so
         // dropping the widget to the bottom would hide it behind the desktop.
         if is_shell_surface(fg, pid) {
-            if DESKTOP_MODE.load(Ordering::SeqCst) {
-                pin_unless_covered(widget);
-            }
+            let want = if DESKTOP_MODE.load(Ordering::SeqCst) {
+                want_over_desktop(widget)
+            } else {
+                keep
+            };
+            enforce(widget, want);
             return;
         }
+        // A real app window: behind it. After our own windows raised the widget, re-bottom it.
         DESKTOP_MODE.store(false, Ordering::SeqCst);
-        if PINNED.load(Ordering::SeqCst) || RAISED.swap(false, Ordering::SeqCst) {
-            unpin(widget);
-        } else if unsafe { IsIconic(widget) }.as_bool() {
-            // Windows minimized the widget (Win+M and similar): bring it back, still at the bottom.
+        if RAISED.swap(false, Ordering::SeqCst) {
             unpin(widget);
         }
+        enforce(widget, false);
     }
 
     unsafe extern "system" fn on_foreground(
@@ -359,6 +392,15 @@ pub fn start(_hwnd: isize) {}
 pub fn widget_hwnd() -> Option<windows::Win32::Foundation::HWND> {
     imp::widget()
 }
+
+/// Re-applies the widget's wanted z-order after its window styles were changed elsewhere.
+#[cfg(windows)]
+pub fn reassert() {
+    imp::reassert();
+}
+
+#[cfg(not(windows))]
+pub fn reassert() {}
 
 /// Notes that the widget may have been lifted above other windows by one of our own actions.
 #[cfg(windows)]

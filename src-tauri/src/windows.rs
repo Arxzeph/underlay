@@ -191,6 +191,9 @@ fn apply_effective_ignore(app: &AppHandle) {
         if let Err(e) = window.set_ignore_cursor_events(ignore) {
             eprintln!("set_ignore_cursor_events: {e}");
         }
+        // That call rewrites the window's extended style, which can drop the topmost bit the
+        // desktop pin set during Show Desktop; put the z-order back right away.
+        crate::desktop_pin::reassert();
     }
 }
 
