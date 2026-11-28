@@ -14,13 +14,12 @@ function build(id: string, name: string, description: string, patch: Record<stri
   return { id, name, description, file: toPreset(full, name) };
 }
 
-/** Three distinct built-in looks. */
+/** Three distinct built-in looks. Their `content` is ignored when applied (see presetsSection). */
 export const BUILT_IN_PRESETS: BuiltInPreset[] = [
-  build("quiet", "Quiet", "Small, left-aligned focus view with a thin progress line", {
+  build("quiet", "Quiet", "Small, left-aligned focus view", {
     font: { weight: 400, sizePx: 26, letterSpacingEm: 0, lineHeight: 1.4 },
     colors: { active: "#ece9e1", inactive: "#9ea2aa", next: "#b9bdc5", inactiveOpacity: 0.3, glow: { enabled: false } },
     display: { mode: "focus", align: "left", inactiveScale: 0.8 },
-    content: { trackLabel: true, progressBar: true, albumArt: false },
     animation: { transition: "slide", durationMs: 600, easing: "ease-out", inactiveBlurPx: 0.8 },
   }),
   build("stage", "Stage", "Large centered word-by-word lyrics tinted by the album", {
@@ -33,14 +32,12 @@ export const BUILT_IN_PRESETS: BuiltInPreset[] = [
       glow: { enabled: true, radiusPx: 24, opacity: 0.45, useAccent: true },
     },
     display: { mode: "kinetic", align: "center", inactiveScale: 0.6 },
-    content: { trackLabel: true, progressBar: false, albumArt: true },
     animation: { transition: "fade", durationMs: 360, easing: "ease-out" },
   }),
-  build("ticker", "Ticker", "Compact single line with track label and progress", {
+  build("ticker", "Ticker", "Compact single line", {
     font: { weight: 500, sizePx: 18, letterSpacingEm: 0, lineHeight: 1.3 },
     colors: { active: "#ecebe7", inactive: "#a3a5ab", inactiveOpacity: 0.5 },
     display: { mode: "single", align: "left" },
-    content: { trackLabel: true, progressBar: true, albumArt: false },
     animation: { transition: "slide", durationMs: 260, easing: "spring" },
   }),
 ];

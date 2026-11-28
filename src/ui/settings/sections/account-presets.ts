@@ -121,9 +121,12 @@ export function presetsSection(ctx: Ctx): HTMLElement {
   };
 
   /** Applies a preset file, first remembering the user's own look (only once, so trying several presets still leads back to it). */
-  const usePreset = (json: string, done: string) => {
+  const usePreset = (json: string, done: string, keepContent = false) => {
     if (readBeforePreset() === null) writeBeforePreset(JSON.stringify(toPreset(ctx.get(), "Before presets")));
     const next = applyPreset(ctx.get(), json);
+    // Built-in presets change the look only: what is shown (album art, progress bar, controls,
+    // translation) stays as the user set it.
+    if (keepContent) next.content = structuredClone(ctx.get().content);
     ctx.commit((x) => Object.assign(x, next));
     ctx.rebuild();
     setNote(done);
@@ -178,7 +181,7 @@ export function presetsSection(ctx: Ctx): HTMLElement {
     "preset-list",
     ...BUILT_IN_PRESETS.map((p) => {
       const info = h("div", "preset-info", h("span", "row-label", p.name), h("span", "row-hint", p.description));
-      const apply = button("Apply", "secondary", () => usePreset(JSON.stringify(p.file), `Applied ${p.name}`));
+      const apply = button("Apply", "secondary", () => usePreset(JSON.stringify(p.file), `Applied ${p.name}`, true));
       return h("div", "preset-row", info, h("div", "row-control", apply));
     }),
   );
