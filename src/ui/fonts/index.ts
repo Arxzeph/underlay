@@ -24,6 +24,7 @@ export const BUNDLED_FONTS: BundledFont[] = [
   { family: "Bricolage Grotesque Variable", label: "Bricolage Grotesque", character: "Bold, expressive" },
   { family: "Anton", label: "Anton", character: "Aggressive condensed" },
   { family: "Syne Variable", label: "Syne", character: "Dreamy, odd" },
+  { family: "Bodoni Moda Variable", label: "Bodoni Moda", character: "Sultry fashion serif" },
   { family: "Caveat Variable", label: "Caveat", character: "Handwritten" },
   { family: "Noto Nastaliq Urdu", label: "Noto Nastaliq Urdu", character: "Urdu script" },
 ];

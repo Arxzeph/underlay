@@ -29,6 +29,7 @@ const MOOD_ROWS: { mood: MoodKey; label: string }[] = [
   { mood: "calm", label: "Calm" },
   { mood: "melancholy", label: "Melancholy" },
   { mood: "romantic", label: "Romantic" },
+  { mood: "freaky", label: "Freaky" },
   { mood: "energetic", label: "Energetic" },
   { mood: "aggressive", label: "Aggressive" },
   { mood: "dreamy", label: "Dreamy" },

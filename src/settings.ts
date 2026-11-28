@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
         energetic: "Space Grotesk Variable",
         aggressive: "Anton",
         dreamy: "Syne Variable",
+        freaky: "Bodoni Moda Variable",
       },
     },
   },

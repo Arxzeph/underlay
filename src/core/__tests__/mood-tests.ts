@@ -123,6 +123,27 @@ test("chorus repeated many times does not dominate", () => {
   eq(inferMood(lyricsOf(lines), null, TRACK), "energetic");
 });
 
+test("bedroom lyrics -> freaky", () => {
+  const lines = [
+    "Girl take it off, slide out them sheets",
+    "Your body on my body, grind it slow",
+    "Lips on my neck, I can taste you",
+    "Wet like the rain on the hotel window",
+    "Arch your back, I'm deep in it",
+    "We don't need a bed tonight",
+  ];
+  eq(inferMood(lyricsOf(lines), null, TRACK), "freaky");
+});
+
+test("art only: dark, warm and saturated (red night cover) -> freaky", () => {
+  eq(inferMood(null, { luminance: 0.14, saturation: 0.7, warmth: 0.9 }, TRACK), "freaky");
+});
+
+test("a love song stays romantic, not freaky", () => {
+  const lines = ["I love you more each day", "You hold my heart forever", "Darling, kiss me sweet", "My beloved, my honey", "Together, my love"];
+  eq(inferMood(lyricsOf(lines), null, TRACK), "romantic");
+});
+
 test("stemmed forms match the lexicon (crying, cried, loved)", () => {
   const lines = ["She was crying all night", "He cried and cried", "I loved you then", "Tears again", "Still crying here", "Lonely roads"];
   eq(inferMood(lyricsOf(lines), null, TRACK), "melancholy");
