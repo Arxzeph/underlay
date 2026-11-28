@@ -32,12 +32,12 @@ mod imp {
     use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
     use windows::Win32::UI::WindowsAndMessaging::{
         DispatchMessageW, EnumWindows, FindWindowExW, GetClassNameW, GetForegroundWindow,
-        GetMessageW, GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId,
-        IsIconic, IsWindow, IsWindowVisible, SetTimer, SetWindowPos, ShowWindow, TranslateMessage,
-        EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, GW_OWNER, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOPMOST,
-        MSG, SET_WINDOW_POS_FLAGS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
-        SW_SHOWNOACTIVATE, WINEVENT_OUTOFCONTEXT, WM_TIMER, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW,
+        GetMessageW, GetShellWindow, GetWindow, GetWindowLongPtrW, GetWindowRect,
+        GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, SetTimer, SetWindowPos,
+        ShowWindow, TranslateMessage, EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, GW_OWNER, HWND_BOTTOM,
+        HWND_NOTOPMOST, HWND_TOPMOST, MSG, SET_WINDOW_POS_FLAGS, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOSIZE, SWP_SHOWWINDOW, SW_SHOWNOACTIVATE, WINEVENT_OUTOFCONTEXT, WM_TIMER,
+        WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     };
 
     /// Raw HWND of the widget window (0 until `start`).
@@ -47,6 +47,9 @@ mod imp {
     /// The widget may sit above other windows because one of our windows took the foreground
     /// (its right-click menu, dragging it): drop it to the bottom on the next foreign foreground.
     static RAISED: AtomicBool = AtomicBool::new(false);
+    /// The last foreground that was not a shell surface was the desktop (Show Desktop is active,
+    /// or the user is working on the desktop): shell surfaces in front keep the widget lifted.
+    static DESKTOP_MODE: AtomicBool = AtomicBool::new(false);
 
     pub fn mark_raised() {
         RAISED.store(true, Ordering::SeqCst);
@@ -193,25 +196,65 @@ mod imp {
         PINNED.store(false, Ordering::SeqCst);
     }
 
+    /// Taskbar, Start, search, tray and notification flyouts, Alt+Tab, menus: shell surfaces that
+    /// take the foreground without ending Show Desktop. `pid` is the window's process.
+    fn is_shell_surface(hwnd: HWND, pid: u32) -> bool {
+        const SHELL_CLASSES: [&str; 11] = [
+            "Shell_TrayWnd",
+            "Shell_SecondaryTrayWnd",
+            "NotifyIconOverflowWindow",
+            "TopLevelWindowForOverflowXamlIsland",
+            "Windows.UI.Core.CoreWindow",
+            "XamlExplorerHostIslandWindow",
+            "Xaml_WindowedPopupClass",
+            "MultitaskingViewFrame",
+            "ForegroundStaging",
+            "TaskListThumbnailWnd",
+            "#32768",
+        ];
+        if SHELL_CLASSES.contains(&class_of(hwnd).as_str()) {
+            return true;
+        }
+        // Other explorer.exe windows that are not File Explorer windows (desktop menus and such).
+        // SAFETY: plain queries; GetShellWindow returns the desktop window or null.
+        let shell = unsafe { GetShellWindow() };
+        let mut shell_pid = 0u32;
+        if !shell.is_invalid() {
+            // SAFETY: valid out-pointer to a stack local.
+            unsafe { GetWindowThreadProcessId(shell, Some(&mut shell_pid)) };
+        }
+        shell_pid != 0 && pid == shell_pid && !is_app_window(hwnd, 0)
+    }
+
+    /// Lifts the widget over the desktop layer unless an app window overlaps it.
+    fn pin_unless_covered(widget: HWND) {
+        let pinned = PINNED.load(Ordering::SeqCst);
+        if covered(widget) {
+            // A plain click on the desktop with windows still open: stay behind them.
+            if pinned {
+                unpin(widget);
+            }
+        // SAFETY: valid handle.
+        } else if !pinned || unsafe { IsIconic(widget) }.as_bool() {
+            pin(widget);
+        }
+    }
+
     /// Re-evaluates the z-order from the current foreground window.
     fn evaluate() {
         let Some(widget) = widget() else { return };
         // SAFETY: plain queries with a valid out-pointer.
         let fg = unsafe { GetForegroundWindow() };
         if fg.is_invalid() {
+            // Nothing in front (e.g. a shell flyout just closed): keep showing over the desktop.
+            if DESKTOP_MODE.load(Ordering::SeqCst) {
+                pin_unless_covered(widget);
+            }
             return;
         }
         if is_desktop(fg) {
-            let pinned = PINNED.load(Ordering::SeqCst);
-            if covered(widget) {
-                // A plain click on the desktop with windows still open: stay behind them.
-                if pinned {
-                    unpin(widget);
-                }
-            // SAFETY: valid handle.
-            } else if !pinned || unsafe { IsIconic(widget) }.as_bool() {
-                pin(widget);
-            }
+            DESKTOP_MODE.store(true, Ordering::SeqCst);
+            pin_unless_covered(widget);
             return;
         }
         let mut pid = 0u32;
@@ -223,6 +266,15 @@ mod imp {
             RAISED.store(true, Ordering::SeqCst);
             return;
         }
+        // The taskbar, Start or a tray flyout after Win+D: the desktop layer is still raised, so
+        // dropping the widget to the bottom would hide it behind the desktop.
+        if is_shell_surface(fg, pid) {
+            if DESKTOP_MODE.load(Ordering::SeqCst) {
+                pin_unless_covered(widget);
+            }
+            return;
+        }
+        DESKTOP_MODE.store(false, Ordering::SeqCst);
         if PINNED.load(Ordering::SeqCst) || RAISED.swap(false, Ordering::SeqCst) {
             unpin(widget);
         } else if unsafe { IsIconic(widget) }.as_bool() {

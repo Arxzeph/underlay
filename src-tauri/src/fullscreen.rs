@@ -14,8 +14,7 @@ mod imp {
     };
     use windows::Win32::System::Threading::GetCurrentProcessId;
     use windows::Win32::UI::Shell::{
-        SHQueryUserNotificationState, QUNS_BUSY, QUNS_PRESENTATION_MODE,
-        QUNS_RUNNING_D3D_FULL_SCREEN,
+        SHQueryUserNotificationState, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         GetClassNameW, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
@@ -25,18 +24,45 @@ mod imp {
     const SHELL_CLASSES: [&str; 3] = ["Progman", "WorkerW", "Shell_TrayWnd"];
 
     /// True when a fullscreen app/game is in the foreground.
+    ///
+    /// Windows' notification state is only trusted for exclusive D3D fullscreen and presentation
+    /// mode. Its "busy" state also fires while the desktop itself is foreground (Win+D), which
+    /// hid the widget exactly when it should show, so "busy" counts only together with a
+    /// foreground app window that covers its monitor.
     pub fn is_fullscreen() -> bool {
+        if foreground_is_shell_or_own() {
+            return false;
+        }
         // SAFETY: plain Win32 query with no pointer arguments.
         let state = unsafe { SHQueryUserNotificationState() };
         if let Ok(state) = state {
-            if state == QUNS_RUNNING_D3D_FULL_SCREEN
-                || state == QUNS_BUSY
-                || state == QUNS_PRESENTATION_MODE
-            {
+            if state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE {
                 return true;
             }
         }
         foreground_covers_monitor()
+    }
+
+    /// The desktop, the taskbar, nothing, or one of our own windows is in the foreground.
+    fn foreground_is_shell_or_own() -> bool {
+        // SAFETY: handle from the OS and out-pointers to stack locals.
+        unsafe {
+            let hwnd = GetForegroundWindow();
+            if hwnd.is_invalid() {
+                return true;
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            if pid == GetCurrentProcessId() {
+                return true;
+            }
+            let mut class = [0u16; 256];
+            let len = GetClassNameW(hwnd, &mut class);
+            len > 0
+                && SHELL_CLASSES.contains(
+                    &String::from_utf16_lossy(&class[..usize::try_from(len).unwrap_or(0)]).as_str(),
+                )
+        }
     }
 
     fn foreground_covers_monitor() -> bool {

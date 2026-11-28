@@ -93,12 +93,63 @@ export function accountSection(ctx: Ctx): HTMLElement {
   return section("account", "Account", row("Spotify", h("div", "account-actions", statusEl, actions)), errorEl, controlRow);
 }
 
-/** Presets section: export / import, built-in looks, reset to defaults with inline confirm. */
+/** Settings (without window flags) from before the first preset was applied; survives restarts. */
+const BEFORE_PRESET_KEY = "underlay.beforePreset";
+
+function readBeforePreset(): string | null {
+  try {
+    return localStorage.getItem(BEFORE_PRESET_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeBeforePreset(json: string | null): void {
+  try {
+    if (json === null) localStorage.removeItem(BEFORE_PRESET_KEY);
+    else localStorage.setItem(BEFORE_PRESET_KEY, json);
+  } catch {
+    // Storage unavailable: presets still apply, there is just no way back.
+  }
+}
+
+/** Presets section: restore the look from before presets, export / import, built-in looks, reset to defaults. */
 export function presetsSection(ctx: Ctx): HTMLElement {
   const note = h("div", "status-note", "");
   const setNote = (text: string) => {
     note.textContent = text;
   };
+
+  /** Applies a preset file, first remembering the user's own look (only once, so trying several presets still leads back to it). */
+  const usePreset = (json: string, done: string) => {
+    if (readBeforePreset() === null) writeBeforePreset(JSON.stringify(toPreset(ctx.get(), "Before presets")));
+    const next = applyPreset(ctx.get(), json);
+    ctx.commit((x) => Object.assign(x, next));
+    ctx.rebuild();
+    setNote(done);
+  };
+
+  const before = readBeforePreset();
+  const restoreRow = before
+    ? row(
+        "Your previous look",
+        h(
+          "div",
+          "account-actions",
+          button("Restore", "primary", () => {
+            writeBeforePreset(null);
+            const next = applyPreset(ctx.get(), before);
+            ctx.commit((x) => Object.assign(x, next));
+            ctx.rebuild();
+          }),
+          button("Keep current", "secondary", () => {
+            writeBeforePreset(null);
+            ctx.rebuild();
+          }),
+        ),
+        "Your settings from before you applied a preset or reset",
+      )
+    : null;
 
   const exportBtn = button("Export", "secondary", () => {
     const preset = toPreset(ctx.get(), "Underlay preset");
@@ -112,10 +163,11 @@ export function presetsSection(ctx: Ctx): HTMLElement {
     void call("preset_import", {}).then(
       (json) => {
         if (json === null) return;
-        const next = applyPreset(ctx.get(), json);
-        ctx.commit((x) => Object.assign(x, next));
-        ctx.rebuild();
-        setNote("Preset imported");
+        try {
+          usePreset(json, "Preset imported");
+        } catch (e) {
+          setNote(errText(e));
+        }
       },
       (e: unknown) => setNote(errText(e)),
     );
@@ -126,12 +178,7 @@ export function presetsSection(ctx: Ctx): HTMLElement {
     "preset-list",
     ...BUILT_IN_PRESETS.map((p) => {
       const info = h("div", "preset-info", h("span", "row-label", p.name), h("span", "row-hint", p.description));
-      const apply = button("Apply", "secondary", () => {
-        const next = applyPreset(ctx.get(), JSON.stringify(p.file));
-        ctx.commit((x) => Object.assign(x, next));
-        ctx.rebuild();
-        setNote(`Applied ${p.name}`);
-      });
+      const apply = button("Apply", "secondary", () => usePreset(JSON.stringify(p.file), `Applied ${p.name}`));
       return h("div", "preset-row", info, h("div", "row-control", apply));
     }),
   );
@@ -145,6 +192,7 @@ export function presetsSection(ctx: Ctx): HTMLElement {
   const showConfirm = () => {
     resetZone.replaceChildren();
     const yes = button("Confirm reset", "primary", () => {
+      if (readBeforePreset() === null) writeBeforePreset(JSON.stringify(toPreset(ctx.get(), "Before reset")));
       ctx.commit((x) => {
         const keep = x.window;
         Object.assign(x, structuredClone(DEFAULT_SETTINGS), { window: keep });
@@ -162,6 +210,7 @@ export function presetsSection(ctx: Ctx): HTMLElement {
   return section(
     "presets",
     "Presets",
+    restoreRow,
     row("Files", io, "Export or import a .json preset. Window position and click-through are not included"),
     h("h3", "subhead", "Built in"),
     builtins,
