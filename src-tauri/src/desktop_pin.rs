@@ -264,6 +264,12 @@ mod imp {
         // for now, but the widget may have been raised: re-bottom it once focus moves on.
         if pid == unsafe { GetCurrentProcessId() } {
             RAISED.store(true, Ordering::SeqCst);
+            // Win+D pressed again while the widget was the active window: Windows restores the
+            // apps and hands the widget the foreground. It must not stay above those apps.
+            if PINNED.load(Ordering::SeqCst) && covered(widget) {
+                DESKTOP_MODE.store(false, Ordering::SeqCst);
+                unpin(widget);
+            }
             return;
         }
         // The taskbar, Start or a tray flyout after Win+D: the desktop layer is still raised, so
