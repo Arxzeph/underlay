@@ -108,6 +108,7 @@ const LEXICON: Record<Scored, string[]> = {
     "love", "lover", "lovers", "loving", "heart", "hearts", "kiss", "kisses", "baby", "darling", "honey",
     "sweetheart", "romance", "forever", "together", "embrace", "adore", "beloved", "crush", "hug", "hold",
     "beautiful", "sweet", "dear", "valentine", "cuddle", "gorgeous", "sweetest", "tender", "yours", "mine",
+    "babe", "touch", "kissing", "lips", "desire", "babygirl",
     "dil", "pyaar", "ishq", "mohabbat", "sanam", "jaan", "mehboob", "janam",
   ],
   melancholy: [
@@ -126,6 +127,8 @@ const LEXICON: Record<Scored, string[]> = {
     "dance", "dancing", "party", "jump", "jumping", "shake", "shaking", "wild", "hype", "loud", "jam",
     "groove", "bounce", "bouncing", "celebrate", "celebration", "fun", "rock", "rocking", "tonight",
     "electric", "bang", "lit", "rush", "sweat", "boogie", "turn", "beat", "bass", "club", "dancefloor",
+    "freak", "move", "moving", "faster", "go", "ride", "drop", "bounce", "pop", "vibe", "turnt", "crazy",
+    "money", "diamonds", "carats", "ice", "drip", "flex", "racks", "bands", "stunt", "ballin",
     "naach", "nachna", "masti", "dhoom", "jhoom",
   ],
   aggressive: [
@@ -170,17 +173,19 @@ const TITLE_CAP = 0.4;
 const MIN_LYRIC_WORDS = 8;
 /** A mood needs at least this many lexicon hits before the lyric density counts. */
 const MIN_HITS = 2;
-/** Lexicon hits / words at which the lyric component saturates at 1. */
-const DENSITY_FULL = 0.12;
+/** Lexicon hits / words that score 1 (real lyrics run 1-5 %). */
+const DENSITY_FULL = 0.04;
+/** Upper bound of the lyric component. */
+const LYRIC_CAP = 3;
 /** Weight of the album art component next to the lyric component. */
 const ART_WEIGHT = 0.5;
 
 /** With lyrics: best score must reach this, and lead the runner-up by MARGIN. */
-const LYRIC_MIN = 0.3;
-const LYRIC_MARGIN = 0.1;
-/** Art only (no or instrumental lyrics): higher bar, art alone is a weak signal. */
-const ART_MIN = 0.55;
-const ART_MARGIN = 0.15;
+const LYRIC_MIN = 0.25;
+const LYRIC_MARGIN = 0.05;
+/** Art only (no, instrumental or inconclusive lyrics): art alone is a weaker signal. */
+const ART_MIN = 0.35;
+const ART_MARGIN = 0.08;
 
 const clamp = (v: number, min: number, max: number): number => Math.min(max, Math.max(min, v));
 const unit = (v: number): number => clamp(v, 0, 1);
@@ -231,7 +236,8 @@ function lyricComponent(lyrics: Lyrics): { usable: boolean; scores: Record<Score
   if (words < MIN_LYRIC_WORDS) return { usable: false, scores };
   for (const m of Object.keys(scores) as Scored[]) {
     if (hits[m] < MIN_HITS) continue;
-    scores[m] = unit(hits[m] / words / DENSITY_FULL);
+    // Not clamped at 1, so two strong moods still differ by how strong they are.
+    scores[m] = Math.min(LYRIC_CAP, hits[m] / words / DENSITY_FULL);
   }
   return { usable: true, scores };
 }
@@ -301,6 +307,7 @@ export function inferMood(lyrics: Lyrics | null, art: ArtStats | null, track: Tr
   if (!best || !second) return "neutral";
   const min = useLyrics ? LYRIC_MIN : ART_MIN;
   const margin = useLyrics ? LYRIC_MARGIN : ART_MARGIN;
-  if (best.score < min || best.score - second.score < margin) return "neutral";
-  return best.mood;
+  if (best.score >= min && best.score - second.score >= margin) return best.mood;
+  // Lyrics inconclusive: let the album art decide on its own.
+  return useLyrics ? inferMood(null, art, track) : "neutral";
 }
