@@ -32,6 +32,22 @@ function hasSynced(r: LrcRecord): boolean {
   return r.syncedLyrics.trim() !== "";
 }
 
+// Clean-edit marks some LRCLIB uploads use: "f-", "d-", "f**k", "n****", YouTube's "[ __ ]".
+const CENSOR_MARK = /\b[a-z]{1,3}-(?=[\s,.!?)"]|$)|\b[a-z]+\*+[a-z]*|\[\s*_+\s*\]/gim;
+
+/** Count of censor marks in a record's lyrics (stutters like "the-" count too, so only compare). */
+export function censorScore(text: string): number {
+  return text.match(CENSOR_MARK)?.length ?? 0;
+}
+
+function lyricText(r: LrcRecord): string {
+  return hasSynced(r) ? r.syncedLyrics.replace(/\[\d+:\d+(?:[.:]\d+)?\]/g, "") : r.plainLyrics;
+}
+
+function recordCensor(r: LrcRecord): number {
+  return censorScore(lyricText(r));
+}
+
 function hasAnyLyrics(r: LrcRecord): boolean {
   return r.instrumental || hasSynced(r) || r.plainLyrics.trim() !== "";
 }
@@ -72,7 +88,11 @@ function durationDiff(r: LrcRecord, targetS: number): number {
 function pickBest(records: readonly LrcRecord[], targetS: number, titleKey: string): LrcRecord | null {
   const candidates = records.filter(hasAnyLyrics);
   const rank = (a: LrcRecord, b: LrcRecord): number =>
-    Number(hasSynced(b)) - Number(hasSynced(a)) || durationDiff(a, targetS) - durationDiff(b, targetS);
+    Number(hasSynced(b)) - Number(hasSynced(a)) ||
+    recordCensor(a) - recordCensor(b) ||
+    // Some clean edits drop the word outright; the full version is the longer text.
+    lyricText(b).length - lyricText(a).length ||
+    durationDiff(a, targetS) - durationDiff(b, targetS);
 
   const near = candidates.filter((r) => durationDiff(r, targetS) <= NEAR_S).sort(rank);
   if (near.length > 0) return near[0];
@@ -104,24 +124,31 @@ export async function findLyrics(track: Track): Promise<Lyrics | null> {
   const cleaned = cleanTitle(track.title);
   const titleKey = normalize(cleaned);
 
-  const getWith = async (title: string, source: Lyrics["source"]): Promise<Lyrics | null> => {
+  const getWith = async (title: string): Promise<LrcRecord | null> => {
     const params = new URLSearchParams([["track_name", title], ["artist_name", artist]]);
     if (track.album) params.set("album_name", track.album);
     if (target > 0) params.set("duration", String(target));
-    const rec = toRecord(await getJson("/get", params));
-    return rec ? toLyrics(track, rec, source) : null;
+    return toRecord(await getJson("/get", params));
   };
 
-  const fromExact = await getWith(track.title, "lrclib-get");
-  if (fromExact) return fromExact;
-  if (cleaned !== track.title) {
-    const fromCleaned = await getWith(cleaned, "lrclib-get");
-    if (fromCleaned) return fromCleaned;
+  let exact: Lyrics | null = null;
+  let exactRec: LrcRecord | null = null;
+  for (const title of cleaned !== track.title ? [track.title, cleaned] : [track.title]) {
+    exactRec = await getWith(title);
+    exact = exactRec ? toLyrics(track, exactRec, "lrclib-get") : null;
+    if (exact) break;
   }
+  if (exact && exactRec && recordCensor(exactRec) === 0) return exact;
 
   const bySearch = searchRecords(
     await getJson("/search", new URLSearchParams([["track_name", cleaned], ["artist_name", artist]])),
   );
+  if (exact && exactRec) {
+    // The exact match is a clean edit: swap in another upload of the same song that has fewer marks.
+    const raw = pickBest(bySearch.filter((r) => hasSynced(r) || !exact.synced), target, titleKey);
+    const swap = raw && recordCensor(raw) < recordCensor(exactRec) ? toLyrics(track, raw, "lrclib-search") : null;
+    return swap ?? exact;
+  }
   const best = pickBest(bySearch, target, titleKey);
   if (best) {
     const lyrics = toLyrics(track, best, "lrclib-search");

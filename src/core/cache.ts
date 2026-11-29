@@ -28,7 +28,8 @@ export async function readLyricsCache(trackId: string, now: number = Date.now())
     const raw = await call("cache_read", { key: lyricsKey(trackId) });
     if (!raw) return null;
     const entry: unknown = JSON.parse(raw);
-    if (!isRecord(entry) || entry.v !== 1) return null;
+    // v2: v1 entries may hold censored LRCLIB uploads; refetch them once.
+    if (!isRecord(entry) || entry.v !== 2) return null;
     const fetchedAt = entry.fetchedAt;
     if (typeof fetchedAt !== "number") return null;
     const lyrics = entry.lyrics;
@@ -45,7 +46,7 @@ export async function writeLyricsCache(trackId: string, lyrics: Lyrics | null, n
   try {
     await call("cache_write", {
       key: lyricsKey(trackId),
-      value: JSON.stringify({ v: 1, fetchedAt: now, lyrics }),
+      value: JSON.stringify({ v: 2, fetchedAt: now, lyrics }),
     });
   } catch {
     // Best effort.

@@ -2,6 +2,7 @@
 import type { Track } from "../../types";
 import { pickAccent } from "../accent";
 import { cleanTitle, normalize, primaryArtist } from "../clean-title";
+import { censorScore } from "../lrclib";
 import { parseLrc, plainToLines } from "../lrc-parser";
 import { SLEW_MS, fillFrame, findActiveIndex, positionAt, reconcilePlayback, type TimedPlayback } from "../sync";
 
@@ -325,6 +326,12 @@ test("accent: dark red cover with a large teal background keeps its red", () => 
 
 test("accent: grey / black-and-white cover has none", () => {
   eq(pickAccent(image((i) => (i % 2 ? [200, 200, 202] : [40, 40, 42]))), null);
+});
+
+test("lrclib: censorScore counts clean-edit marks, not normal hyphens", () => {
+  eq(censorScore("mad as f-\nI give her d- when she acting up"), 2);
+  eq(censorScore("f**k that, sh*t, [ __ ] off"), 3);
+  eq(censorScore("mad as fuck\nwell-known twenty-one"), 0);
 });
 
 let passed = 0;
