@@ -179,6 +179,11 @@ export function parseLrc(text: string, durationMs: number): LyricLine[] {
  * Converts plain (unsynced) lyrics to lines spread evenly across durationMs.
  * Blank lines are kept as spacers (consecutive blanks collapsed). Word timings are estimated.
  */
+function clampMs(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v));
+}
+
+/** Plain (unsynced) lyrics as lines with estimated timings across the track. */
 export function plainToLines(text: string, durationMs: number): LyricLine[] {
   const kept: string[] = [];
   for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
@@ -190,10 +195,19 @@ export function plainToLines(text: string, durationMs: number): LyricLine[] {
   if (kept.length === 0) return [];
 
   const total = durationMs > 0 ? durationMs : kept.length * PLAIN_SLOT_FALLBACK_MS;
-  const slot = total / kept.length;
+  // Songs rarely start singing at 0:00 or stop at the very end: leave room for an intro and an
+  // outro, then give each line time in proportion to its length (stanza breaks get a short beat).
+  const intro = durationMs > 0 ? Math.min(total * 0.15, clampMs(total * 0.08, 4000, 15000)) : 0;
+  const outro = durationMs > 0 ? Math.min(total * 0.1, clampMs(total * 0.06, 3000, 12000)) : 0;
+  const weights = kept.map((t) => (t === "" ? 0.6 : 1 + Math.min(t.length, 80) / 30));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const body = total - intro - outro;
+  let at = intro;
   return kept.map((t, i): LyricLine => {
-    const startMs = Math.round(i * slot);
-    const endMs = Math.round((i + 1) * slot);
+    const startMs = Math.round(at);
+    at += (body * weights[i]!) / sum;
+    // The last line holds through the outro.
+    const endMs = i === kept.length - 1 ? Math.round(total) : Math.round(at);
     return {
       index: i,
       startMs,

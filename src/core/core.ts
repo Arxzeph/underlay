@@ -17,6 +17,7 @@ import { Emitter } from "./emitter";
 import { extractAccent } from "./accent";
 import { analyzeArt, inferMood, type ArtStats } from "./mood";
 import { findLyrics } from "./lrclib";
+import { plainToLines } from "./lrc-parser";
 import { fetchNowPlaying, sendPlayerCommand, type NowPlayingResult } from "./spotify";
 import {
   readLyricsCache,
@@ -417,6 +418,11 @@ class CoreImpl implements LyricsCore {
       let found: Lyrics | null;
       if (cached) {
         found = cached.lyrics ? { ...cached.lyrics, source: "cache" } : null;
+        // Re-time cached plain lyrics with the current estimator (older entries were spread evenly).
+        if (found && !found.synced && !found.instrumental) {
+          const text = found.lines.map((l) => l.text).join("\n");
+          found = { ...found, lines: plainToLines(text, track.durationMs) };
+        }
       } else {
         found = await findLyrics(track);
         if (gen !== this.trackGen) return;

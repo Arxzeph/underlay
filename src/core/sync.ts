@@ -117,7 +117,8 @@ export function fillFrame(
   out.trackProgress = durationMs > 0 ? clamp01(positionMs / durationMs) : 0;
   out.activeIndex = -1;
   out.lineProgress = 0;
-  if (!lyrics || !lyrics.synced || lyrics.lines.length === 0) return 0;
+  // Unsynced lyrics carry estimated timings (plainToLines); they advance through the song too.
+  if (!lyrics || lyrics.lines.length === 0) return 0;
 
   const idx = findActiveIndex(lyrics.lines, positionMs, hint);
   out.activeIndex = idx;

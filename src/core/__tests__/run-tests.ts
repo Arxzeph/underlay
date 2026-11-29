@@ -3,7 +3,7 @@ import type { Track } from "../../types";
 import { pickAccent } from "../accent";
 import { cleanTitle, normalize, primaryArtist } from "../clean-title";
 import { parseLrc, plainToLines } from "../lrc-parser";
-import { SLEW_MS, findActiveIndex, positionAt, reconcilePlayback, type TimedPlayback } from "../sync";
+import { SLEW_MS, fillFrame, findActiveIndex, positionAt, reconcilePlayback, type TimedPlayback } from "../sync";
 
 // Node's global process, declared locally because tsconfig has no node types.
 declare const process: { exitCode: number | undefined };
@@ -125,12 +125,28 @@ test("parseLrc: out-of-order lines are sorted", () => {
   eq(lines.map((l) => l.text), ["a", "b", "c"]);
 });
 
-test("plainToLines: spreads lines evenly and collapses blank runs", () => {
+test("plainToLines: collapses blank runs, leaves an intro, ends at the track end", () => {
   const lines = plainToLines("one\n\n\ntwo\nthree\n", 3000);
   eq(lines.map((l) => l.text), ["one", "", "two", "three"]);
-  eq(lines[0].startMs, 0);
+  eq(lines[0].startMs > 0, true);
   eq(lines[3].endMs, 3000);
   eq(lines[0].wordsEstimated, true);
+  for (let i = 1; i < lines.length; i++) eq(lines[i].startMs, lines[i - 1].endMs);
+});
+
+test("plainToLines: a 3:30 song starts singing after an intro, long lines get more time", () => {
+  const lines = plainToLines("Hi\nThis is a much longer line of lyrics than the first\nEnd", 210000);
+  eq(lines[0].startMs >= 4000 && lines[0].startMs <= 15000, true);
+  const span = (i: number) => lines[i].endMs - lines[i].startMs;
+  eq(span(1) > span(0), true);
+});
+
+test("fillFrame: unsynced lyrics advance on their estimated timings", () => {
+  const lines = plainToLines("a\nb\nc\nd", 200000);
+  const lyrics = { trackId: "t", synced: false, instrumental: false, lines, source: "cache" as const };
+  const frame = { positionMs: 0, activeIndex: -1, lineProgress: 0, trackProgress: 0, isPlaying: true };
+  fillFrame(frame, lines[2].startMs + 10, 200000, true, lyrics, 0);
+  eq(frame.activeIndex, 2);
 });
 
 /* --------------------------------------------------------------- cleanTitle */

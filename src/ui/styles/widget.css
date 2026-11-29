@@ -115,8 +115,7 @@ body.widget-body #app {
   color: var(--lw-next);
 }
 
-.lw-line.lw-inactive,
-.lw-line.lw-static {
+.lw-line.lw-inactive {
   color: var(--lw-inactive);
 }
 

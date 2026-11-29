@@ -430,8 +430,7 @@ export function createRenderer(
     track.replaceChildren();
     lines = [];
     if (lyrics && !lyrics.instrumental) {
-      const max = lyrics.synced ? lyrics.lines.length : Math.min(lyrics.lines.length, 6);
-      for (let i = 0; i < max; i++) {
+      for (let i = 0; i < lyrics.lines.length; i++) {
         const v = makeLine(lyrics.lines[i]!);
         lines.push(v);
       }
@@ -485,11 +484,10 @@ export function createRenderer(
   }
 
   /** Inline style + color class for line at distance d from the active index. */
-  function styleFor(d: number, synced: boolean): LineStyle {
+  function styleFor(d: number): LineStyle {
     const mode = s.display.mode;
     const blur = s.animation.inactiveBlurPx;
     const iscale = `scale(${s.display.inactiveScale})`;
-    if (!synced) return { cls: "static", opacity: "1", transform: "none", filter: "none" };
     if (d === 0) return { cls: "active", opacity: "1", transform: mode === "single" ? "translateY(-50%)" : "none", filter: "none" };
     if (mode === "single") {
       const dir = d > 0 ? "0.5em" : "-0.5em";
@@ -527,8 +525,8 @@ export function createRenderer(
     const kinetic = s.display.mode === "kinetic";
     for (let i = 0; i < lines.length; i++) {
       const v = lines[i]!;
-      const d = synced ? i - c : 0;
-      const st = styleFor(d, synced);
+      const d = i - c;
+      const st = styleFor(d);
       const wantWords = kinetic && synced && d === 0 && v.line.words.length > 0;
       if (wantWords && !v.words) buildWords(v);
       else if (!wantWords && v.words) unbuildWords(v);
@@ -591,10 +589,15 @@ export function createRenderer(
     const t = snap.playback.track;
     const showText = s.content.trackLabel && t !== null;
     const artUrl = s.content.albumArt && t?.albumArtUrl ? t.albumArtUrl : null;
-    const key = `${t?.id ?? ""}|${showText}|${artUrl ?? ""}`;
+    const ly = snap.lyrics.lyrics;
+    // Estimated timing should not be mistaken for real sync.
+    const unsynced = ly !== null && !ly.synced && !ly.instrumental;
+    const key = `${t?.id ?? ""}|${showText}|${artUrl ?? ""}|${unsynced}`;
     if (key === lastMetaKey) return;
     lastMetaKey = key;
-    metaText.textContent = t ? `${t.title}${t.artists.length ? ` — ${t.artists.join(", ")}` : ""}` : "";
+    metaText.textContent = t
+      ? `${t.title}${t.artists.length ? ` — ${t.artists.join(", ")}` : ""}${unsynced ? " · lyrics not synced" : ""}`
+      : "";
     metaText.style.display = showText ? "" : "none";
     if (artUrl) {
       if (art.src !== artUrl) art.src = artUrl;
@@ -657,8 +660,9 @@ export function createRenderer(
     const f = curCore.getFrame(perf);
 
     if (kind === "lines") {
+      // Unsynced lyrics advance on estimated timings: same layout, but no word-by-word highlight.
       const synced = snap.lyrics.lyrics?.synced === true;
-      const c = synced ? f.activeIndex : -1;
+      const c = f.activeIndex;
       const changed = c !== lastActive;
       if (changed || needApply) {
         if (c >= lines.length) lastActive = -2;
@@ -673,7 +677,7 @@ export function createRenderer(
       }
       if (s.display.mode !== "single") {
         // Before the first line, center line 0 (shown dimmed as "next").
-        const ci = synced ? Math.min(Math.max(c, 0), lines.length - 1) : 0;
+        const ci = Math.min(Math.max(c, 0), lines.length - 1);
         const anchor = lines[ci];
         const target = anchor ? stage.clientHeight / 2 - (anchor.top + anchor.height / 2) : 0;
         if (snapTrack || !s.animation.enabled) {
