@@ -521,13 +521,14 @@ export function createRenderer(
     };
   }
 
-  function applyActive(c: number, synced: boolean): void {
+  function applyActive(c: number): void {
     const kinetic = s.display.mode === "kinetic";
     for (let i = 0; i < lines.length; i++) {
       const v = lines[i]!;
       const d = i - c;
       const st = styleFor(d);
-      const wantWords = kinetic && synced && d === 0 && v.line.words.length > 0;
+      // Unsynced lyrics animate too, on their estimated word timings.
+      const wantWords = kinetic && d === 0 && v.line.words.length > 0;
       if (wantWords && !v.words) buildWords(v);
       else if (!wantWords && v.words) unbuildWords(v);
       const key = `${st.cls}|${st.opacity}|${st.transform}|${st.filter}`;
@@ -660,18 +661,17 @@ export function createRenderer(
     const f = curCore.getFrame(perf);
 
     if (kind === "lines") {
-      // Unsynced lyrics advance on estimated timings: same layout, but no word-by-word highlight.
-      const synced = snap.lyrics.lyrics?.synced === true;
+      // Unsynced lyrics advance on estimated line and word timings, same as synced ones.
       const c = f.activeIndex;
       const changed = c !== lastActive;
       if (changed || needApply) {
         if (c >= lines.length) lastActive = -2;
-        applyActive(c, synced);
+        applyActive(c);
         measure();
         lastActive = c;
         needApply = false;
       }
-      if (synced && c >= 0 && c < lines.length) {
+      if (c >= 0 && c < lines.length) {
         const v = lines[c]!;
         if (v.words) updateWords(v, f.positionMs);
       }
