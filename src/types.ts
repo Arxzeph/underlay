@@ -155,7 +155,6 @@ export type ScreenSide = "left" | "center" | "right";
  * API is closed to new apps). "neutral" means no confident signal.
  */
 export type Mood = "neutral" | "calm" | "melancholy" | "romantic" | "freaky" | "energetic" | "aggressive" | "dreamy";
-export const MOODS: readonly Mood[] = ["neutral", "calm", "melancholy", "romantic", "freaky", "energetic", "aggressive", "dreamy"];
 export type TransitionType = "none" | "fade" | "slide" | "scale" | "blur";
 export type Easing = "linear" | "ease" | "ease-out" | "ease-in-out" | "spring";
 

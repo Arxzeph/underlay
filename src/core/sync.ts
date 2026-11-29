@@ -2,7 +2,7 @@ import type { Lyrics, LyricLine, PlaybackState, SyncFrame } from "../types";
 import { clamp01 } from "./util";
 
 /** Drift at or above this (ms) is treated as a seek and snapped to immediately. */
-export const SNAP_THRESHOLD_MS = 250;
+const SNAP_THRESHOLD_MS = 250;
 /** Duration over which a small correction is blended in. */
 export const SLEW_MS = 600;
 
@@ -22,7 +22,7 @@ export interface TimedPlayback extends PlaybackState {
 }
 
 /** Residual contribution at time `now`. */
-export function residualAt(pb: TimedPlayback, now: number): number {
+function residualAt(pb: TimedPlayback, now: number): number {
   const r = pb.residual;
   if (!r) return 0;
   const t = (now - r.startAt) / SLEW_MS;

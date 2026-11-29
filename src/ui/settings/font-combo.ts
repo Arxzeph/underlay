@@ -10,7 +10,7 @@ const FALLBACK_FONTS = ["Segoe UI", "Segoe UI Variable Display", "Segoe UI Varia
 
 /** Loads installed font names once (shared by all combos). Falls back to a short list when the call fails. */
 let fontsPromise: Promise<string[]> | null = null;
-export function loadFonts(): Promise<string[]> {
+function loadFonts(): Promise<string[]> {
   fontsPromise ??= call("list_fonts", {}).then(
     (list) => (list.length > 0 ? list : FALLBACK_FONTS),
     () => FALLBACK_FONTS,

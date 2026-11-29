@@ -9,12 +9,12 @@ const EASING: Record<Easing, string> = {
 };
 
 /** CSS easing function for an Easing setting. */
-export function easingCss(e: Easing): string {
+function easingCss(e: Easing): string {
   return EASING[e];
 }
 
 /** "#rrggbb" + alpha -> "rgba(r, g, b, a)". Falls back to the input for non-hex values. */
-export function hexA(hex: string, alpha: number): string {
+function hexA(hex: string, alpha: number): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return hex;
   const n = parseInt(m[1]!, 16);
@@ -33,7 +33,7 @@ function rgbOf(hex: string): [number, number, number] | null {
  * Text color for an album accent: the user's text color tinted toward the accent. Reds and
  * magentas turn pink when lightened, so they tint less and the glow carries the color.
  */
-export function tintedText(base: string, accent: string): string {
+function tintedText(base: string, accent: string): string {
   const a = rgbOf(accent);
   const b = rgbOf(base);
   if (!a || !b) return accent;
