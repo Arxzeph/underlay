@@ -136,10 +136,8 @@ export function createRenderer(
   let lastActive = -2;
   let needApply = true;
   let snapTrack = true;
-  let trackY = 0;
   let writtenY = Number.NaN;
   let lastDim = false;
-  let lastNow = 0;
   let lastRefresh = 0;
   let loadingSince = 0;
   let lastProgress = -1;
@@ -646,8 +644,6 @@ export function createRenderer(
   function frame(now: number): void {
     if (destroyed) return;
     raf = requestAnimationFrame(frame);
-    const dt = lastNow ? Math.min(100, now - lastNow) : 16;
-    lastNow = now;
     if (now - lastRefresh > 500) refresh();
 
     const perf = performance.now();
@@ -680,16 +676,16 @@ export function createRenderer(
         const ci = Math.min(Math.max(c, 0), lines.length - 1);
         const anchor = lines[ci];
         const target = anchor ? stage.clientHeight / 2 - (anchor.top + anchor.height / 2) : 0;
-        if (snapTrack || !s.animation.enabled) {
-          trackY = target;
-          snapTrack = false;
-        } else {
-          const tau = Math.max(60, s.animation.durationMs / 3);
-          trackY += (target - trackY) * (1 - Math.exp(-dt / tau));
-        }
-        if (!(Math.abs(trackY - writtenY) <= 0.05)) {
-          writtenY = trackY;
-          track.style.transform = `translate3d(0, ${trackY.toFixed(2)}px, 0)`;
+        if (snapTrack || !(Math.abs(target - writtenY) <= 0.5)) {
+          // Snaps (new song, settings change) skip the transition so the track never sweeps across.
+          if (snapTrack) track.style.transition = "none";
+          writtenY = target;
+          track.style.transform = `translate3d(0, ${target.toFixed(1)}px, 0)`;
+          if (snapTrack) {
+            void track.offsetHeight;
+            track.style.transition = "";
+            snapTrack = false;
+          }
         }
       }
     }
