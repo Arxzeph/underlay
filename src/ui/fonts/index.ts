@@ -36,5 +36,12 @@ export const BUNDLED_FONTS: BundledFont[] = [
   { family: "Bungee", label: "Bungee", character: "Loud signage" },
   { family: "Pirata One", label: "Pirata One", character: "Aggressive blackletter" },
   { family: "Uncial Antiqua", label: "Uncial Antiqua", character: "Epic, legendary" },
+  { family: "Texturina Variable", label: "Texturina", character: "Gothic blackletter serif, bold italic" },
+  { family: "Grenze", label: "Grenze", character: "Sharp gothic serif, bold italic" },
+  { family: "Lobster Two", label: "Lobster Two", character: "Bold script" },
+  { family: "Sansita", label: "Sansita", character: "Fat display, black italic" },
+  { family: "Exo 2 Variable", label: "Exo 2", character: "Hard techno, black italic" },
+  { family: "Josefin Sans Variable", label: "Josefin Sans", character: "Art deco, bold italic" },
+  { family: "Cormorant Variable", label: "Cormorant", character: "Light classic, bold italic" },
   { family: "Noto Nastaliq Urdu", label: "Noto Nastaliq Urdu", character: "Urdu script" },
 ];

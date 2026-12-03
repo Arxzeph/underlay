@@ -12,19 +12,20 @@ export const DEFAULT_SETTINGS: Settings = {
     italic: false,
     mood: {
       enabled: false,
-      // Bundled families (src/ui/fonts/index.ts BUNDLED_FONTS).
+      // Bundled families (src/ui/fonts/index.ts BUNDLED_FONTS), all with real italic faces; all but
+      // IM Fell English also have real bold.
       fonts: {
-        calm: "Italiana",
-        melancholy: "Caveat Variable",
-        romantic: "Pinyon Script",
-        energetic: "Bungee",
-        aggressive: "Pirata One",
-        dreamy: "Poiret One",
-        freaky: "Abril Fatface",
-        gothic: "Cinzel Decorative",
+        calm: "Cormorant Variable",
+        melancholy: "Fraunces Variable",
+        romantic: "Lobster Two",
+        energetic: "Sansita",
+        aggressive: "Exo 2 Variable",
+        dreamy: "Josefin Sans Variable",
+        freaky: "Bodoni Moda Variable",
+        gothic: "Texturina Variable",
         haunted: "IM Fell English",
-        heartbreak: "Special Elite",
-        triumphant: "Uncial Antiqua",
+        heartbreak: "Grenze",
+        triumphant: "Playfair Display Variable",
       },
     },
   },
@@ -71,15 +72,18 @@ export function mergeDeep<T>(base: T, patch: unknown): T {
   return out as T;
 }
 
-/** Mood fonts that shipped as defaults before the display-font set; still-untouched ones are upgraded. */
-const OLD_MOOD_FONTS: Partial<Settings["font"]["mood"]["fonts"]> = {
-  calm: "Instrument Serif",
-  melancholy: "Fraunces Variable",
-  romantic: "Playfair Display Variable",
-  energetic: "Space Grotesk Variable",
-  aggressive: "Anton",
-  dreamy: "Syne Variable",
-  freaky: "Bodoni Moda Variable",
+/** Mood fonts that shipped as earlier defaults; a mood still on one of them is upgraded to today's default. */
+const OLD_MOOD_FONTS: Partial<Record<keyof Settings["font"]["mood"]["fonts"], string[]>> = {
+  calm: ["Instrument Serif", "Italiana"],
+  melancholy: ["Caveat Variable"],
+  romantic: ["Playfair Display Variable", "Pinyon Script"],
+  energetic: ["Space Grotesk Variable", "Bungee"],
+  aggressive: ["Anton", "Pirata One"],
+  dreamy: ["Syne Variable", "Poiret One"],
+  freaky: ["Abril Fatface"],
+  gothic: ["Cinzel Decorative"],
+  heartbreak: ["Special Elite"],
+  triumphant: ["Uncial Antiqua"],
 };
 
 export function parseSettings(json: string | null): Settings {
@@ -88,7 +92,7 @@ export function parseSettings(json: string | null): Settings {
     const s = mergeDeep(structuredClone(DEFAULT_SETTINGS), JSON.parse(json));
     const fonts = s.font.mood.fonts;
     for (const m of Object.keys(OLD_MOOD_FONTS) as (keyof typeof fonts)[]) {
-      if (fonts[m] === OLD_MOOD_FONTS[m]) fonts[m] = DEFAULT_SETTINGS.font.mood.fonts[m];
+      if (OLD_MOOD_FONTS[m]?.includes(fonts[m])) fonts[m] = DEFAULT_SETTINGS.font.mood.fonts[m];
     }
     return s;
   } catch {

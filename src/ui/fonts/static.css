@@ -269,3 +269,327 @@
   font-weight: 400;
   src: url("@fontsource/uncial-antiqua/files/uncial-antiqua-latin-ext-400-normal.woff2") format('woff2');
 }
+
+/* grenze-latin-400-normal */
+@font-face {
+  font-family: 'Grenze';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/grenze/files/grenze-latin-400-normal.woff2") format('woff2');
+}
+
+/* grenze-latin-ext-400-normal */
+@font-face {
+  font-family: 'Grenze';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/grenze/files/grenze-latin-ext-400-normal.woff2") format('woff2');
+}
+
+/* grenze-latin-700-normal */
+@font-face {
+  font-family: 'Grenze';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/grenze/files/grenze-latin-700-normal.woff2") format('woff2');
+}
+
+/* grenze-latin-ext-700-normal */
+@font-face {
+  font-family: 'Grenze';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/grenze/files/grenze-latin-ext-700-normal.woff2") format('woff2');
+}
+
+/* grenze-latin-800-normal */
+@font-face {
+  font-family: 'Grenze';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url("@fontsource/grenze/files/grenze-latin-800-normal.woff2") format('woff2');
+}
+
+/* grenze-latin-ext-800-normal */
+@font-face {
+  font-family: 'Grenze';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url("@fontsource/grenze/files/grenze-latin-ext-800-normal.woff2") format('woff2');
+}
+
+/* grenze-latin-900-normal */
+@font-face {
+  font-family: 'Grenze';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 900;
+  src: url("@fontsource/grenze/files/grenze-latin-900-normal.woff2") format('woff2');
+}
+
+/* grenze-latin-ext-900-normal */
+@font-face {
+  font-family: 'Grenze';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 900;
+  src: url("@fontsource/grenze/files/grenze-latin-ext-900-normal.woff2") format('woff2');
+}
+
+/* grenze-latin-400-italic */
+@font-face {
+  font-family: 'Grenze';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/grenze/files/grenze-latin-400-italic.woff2") format('woff2');
+}
+
+/* grenze-latin-ext-400-italic */
+@font-face {
+  font-family: 'Grenze';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/grenze/files/grenze-latin-ext-400-italic.woff2") format('woff2');
+}
+
+/* grenze-latin-700-italic */
+@font-face {
+  font-family: 'Grenze';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/grenze/files/grenze-latin-700-italic.woff2") format('woff2');
+}
+
+/* grenze-latin-ext-700-italic */
+@font-face {
+  font-family: 'Grenze';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/grenze/files/grenze-latin-ext-700-italic.woff2") format('woff2');
+}
+
+/* grenze-latin-800-italic */
+@font-face {
+  font-family: 'Grenze';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 800;
+  src: url("@fontsource/grenze/files/grenze-latin-800-italic.woff2") format('woff2');
+}
+
+/* grenze-latin-ext-800-italic */
+@font-face {
+  font-family: 'Grenze';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 800;
+  src: url("@fontsource/grenze/files/grenze-latin-ext-800-italic.woff2") format('woff2');
+}
+
+/* grenze-latin-900-italic */
+@font-face {
+  font-family: 'Grenze';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 900;
+  src: url("@fontsource/grenze/files/grenze-latin-900-italic.woff2") format('woff2');
+}
+
+/* grenze-latin-ext-900-italic */
+@font-face {
+  font-family: 'Grenze';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 900;
+  src: url("@fontsource/grenze/files/grenze-latin-ext-900-italic.woff2") format('woff2');
+}
+
+/* lobster-two-latin-400-normal */
+@font-face {
+  font-family: 'Lobster Two';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/lobster-two/files/lobster-two-latin-400-normal.woff2") format('woff2');
+}
+
+/* lobster-two-latin-700-normal */
+@font-face {
+  font-family: 'Lobster Two';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/lobster-two/files/lobster-two-latin-700-normal.woff2") format('woff2');
+}
+
+/* lobster-two-latin-400-italic */
+@font-face {
+  font-family: 'Lobster Two';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/lobster-two/files/lobster-two-latin-400-italic.woff2") format('woff2');
+}
+
+/* lobster-two-latin-700-italic */
+@font-face {
+  font-family: 'Lobster Two';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/lobster-two/files/lobster-two-latin-700-italic.woff2") format('woff2');
+}
+
+/* sansita-latin-400-normal */
+@font-face {
+  font-family: 'Sansita';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/sansita/files/sansita-latin-400-normal.woff2") format('woff2');
+}
+
+/* sansita-latin-ext-400-normal */
+@font-face {
+  font-family: 'Sansita';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/sansita/files/sansita-latin-ext-400-normal.woff2") format('woff2');
+}
+
+/* sansita-latin-700-normal */
+@font-face {
+  font-family: 'Sansita';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/sansita/files/sansita-latin-700-normal.woff2") format('woff2');
+}
+
+/* sansita-latin-ext-700-normal */
+@font-face {
+  font-family: 'Sansita';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/sansita/files/sansita-latin-ext-700-normal.woff2") format('woff2');
+}
+
+/* sansita-latin-800-normal */
+@font-face {
+  font-family: 'Sansita';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url("@fontsource/sansita/files/sansita-latin-800-normal.woff2") format('woff2');
+}
+
+/* sansita-latin-ext-800-normal */
+@font-face {
+  font-family: 'Sansita';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url("@fontsource/sansita/files/sansita-latin-ext-800-normal.woff2") format('woff2');
+}
+
+/* sansita-latin-900-normal */
+@font-face {
+  font-family: 'Sansita';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 900;
+  src: url("@fontsource/sansita/files/sansita-latin-900-normal.woff2") format('woff2');
+}
+
+/* sansita-latin-ext-900-normal */
+@font-face {
+  font-family: 'Sansita';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 900;
+  src: url("@fontsource/sansita/files/sansita-latin-ext-900-normal.woff2") format('woff2');
+}
+
+/* sansita-latin-400-italic */
+@font-face {
+  font-family: 'Sansita';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/sansita/files/sansita-latin-400-italic.woff2") format('woff2');
+}
+
+/* sansita-latin-ext-400-italic */
+@font-face {
+  font-family: 'Sansita';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/sansita/files/sansita-latin-ext-400-italic.woff2") format('woff2');
+}
+
+/* sansita-latin-700-italic */
+@font-face {
+  font-family: 'Sansita';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/sansita/files/sansita-latin-700-italic.woff2") format('woff2');
+}
+
+/* sansita-latin-ext-700-italic */
+@font-face {
+  font-family: 'Sansita';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/sansita/files/sansita-latin-ext-700-italic.woff2") format('woff2');
+}
+
+/* sansita-latin-800-italic */
+@font-face {
+  font-family: 'Sansita';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 800;
+  src: url("@fontsource/sansita/files/sansita-latin-800-italic.woff2") format('woff2');
+}
+
+/* sansita-latin-ext-800-italic */
+@font-face {
+  font-family: 'Sansita';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 800;
+  src: url("@fontsource/sansita/files/sansita-latin-ext-800-italic.woff2") format('woff2');
+}
+
+/* sansita-latin-900-italic */
+@font-face {
+  font-family: 'Sansita';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 900;
+  src: url("@fontsource/sansita/files/sansita-latin-900-italic.woff2") format('woff2');
+}
+
+/* sansita-latin-ext-900-italic */
+@font-face {
+  font-family: 'Sansita';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 900;
+  src: url("@fontsource/sansita/files/sansita-latin-ext-900-italic.woff2") format('woff2');
+}
