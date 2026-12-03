@@ -33,6 +33,10 @@ const MOOD_ROWS: { mood: MoodKey; label: string }[] = [
   { mood: "energetic", label: "Energetic" },
   { mood: "aggressive", label: "Aggressive" },
   { mood: "dreamy", label: "Dreamy" },
+  { mood: "gothic", label: "Gothic" },
+  { mood: "haunted", label: "Haunted" },
+  { mood: "heartbreak", label: "Heartbreak" },
+  { mood: "triumphant", label: "Triumphant" },
 ];
 
 /** Text section: font, weight, size, spacing, italic, then per-mood fonts. */
@@ -54,7 +58,7 @@ export function textSection(ctx: Ctx): HTMLElement {
       "Font",
       fontCombo(s.font.family, (v) => ctx.commit((x) => (x.font.family = v))),
       undefined,
-      "Used when the mood is unclear or mood fonts are off",
+      "Used when no mood is detected or mood fonts are off",
     ),
     rowIf(
       ctx,

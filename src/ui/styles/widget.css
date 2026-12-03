@@ -77,6 +77,8 @@ body.widget-body #app {
 .lw-track {
   /* Anchored at the stage top so line offsetTop values are relative to the track itself. */
   position: absolute;
+  /* Same clock as the line transitions, so scroll, fade and scale land together (compositor-driven). */
+  transition: transform var(--lw-dur) var(--lw-ease);
   top: 0;
   left: 0;
   right: 0;

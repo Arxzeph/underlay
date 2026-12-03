@@ -37,7 +37,7 @@ function tagToMs(min: string, sec: string, frac: string | undefined): number {
  * Estimates word timings for a line: the line duration (capped) is split across words
  * weighted by character length (+1 for the separating space).
  */
-export function estimateWords(text: string, startMs: number, endMs: number, durationMs: number): LyricWord[] {
+function estimateWords(text: string, startMs: number, endMs: number, durationMs: number): LyricWord[] {
   const parts = text.split(/\s+/).filter((p) => p.length > 0);
   if (parts.length === 0) return [];
   const caps = [Math.max(0, endMs - startMs), text.length * WORD_GAP_MS + WORD_BASE_MS];

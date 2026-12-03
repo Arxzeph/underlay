@@ -155,6 +155,41 @@ const LEXICON: Record<Scored, string[]> = {
     "sparkle", "twilight", "aurora", "ethereal", "heaven", "angel", "celestial", "velvet", "fade", "echo",
     "reverie", "mirage", "khwab", "chaand", "taare", "aasman", "sitare",
   ],
+  // Dark romance: vampires, night, velvet-and-blood seduction (not violence, which aggressive claims).
+  gothic: [
+    "vampire", "vampires", "fang", "fangs", "immortal", "eternal", "eternity", "darkness", "dark", "darkest",
+    "coffin", "crimson", "cathedral", "castle", "candle", "candles", "candlelight", "midnight", "sin", "sins",
+    "sinner", "sinners", "demon", "demons", "damned", "cursed", "curse", "soul", "souls", "thirst", "thirsty",
+    "nocturnal", "gothic", "raven", "ravens", "rose", "roses", "wine", "obsidian", "black", "dracula", "undead",
+    "crypt", "veins", "vein", "forbidden", "temptation", "unholy", "noir",
+    "raat", "andhera", "pyaas",
+  ],
+  // Horror: ghosts, graves, things in the dark.
+  haunted: [
+    "ghost", "ghosts", "haunt", "haunted", "haunting", "haunts", "spirit", "spirits", "shadow", "shadows",
+    "whisper", "whispers", "grave", "graves", "graveyard", "cemetery", "tomb", "skeleton", "skeletons",
+    "bones", "creep", "creepy", "creeping", "nightmare", "nightmares", "phantom", "spooky", "witch",
+    "witches", "eerie", "buried", "bury", "corpse", "dead", "death", "lurking", "monster", "monsters",
+    "chills", "possessed", "hollow", "cobweb", "cobwebs", "zombie", "zombies", "beneath", "basement",
+    "bhoot", "saaya", "kabristan",
+  ],
+  // Bitter breakups: betrayal, lies, the toxic ex. Quiet grief stays melancholy.
+  heartbreak: [
+    "liar", "liars", "lie", "lies", "lying", "cheat", "cheated", "cheater", "cheating", "betray", "betrayed",
+    "betrayal", "toxic", "ex", "fake", "played", "karma", "blame", "sorry", "apologize", "apology",
+    "heartbreak", "heartbroken", "heartless", "bitter", "trust", "wasted", "mistake", "mistakes", "forgive",
+    "replaced", "selfish", "pretend", "pretending", "promises", "promised", "deserve", "deserved", "ghosted",
+    "bewafa", "dhoka", "jhooth", "jhoota", "bewafai",
+  ],
+  // Anthems: victory, crowns, rising up.
+  triumphant: [
+    "win", "winner", "winners", "winning", "won", "victory", "champion", "champions", "crown", "crowned",
+    "king", "kings", "queen", "queens", "throne", "glory", "glorious", "legend", "legends", "legendary",
+    "rise", "rising", "risen", "conquer", "conquered", "empire", "triumph", "hero", "heroes", "unstoppable",
+    "greatest", "gold", "golden", "kingdom", "army", "march", "proud", "pride", "fearless", "stronger",
+    "survive", "survivor", "reign", "destiny", "undefeated", "invincible", "warrior", "warriors",
+    "jeet", "sikandar", "badshah", "raja", "shahenshah",
+  ],
 };
 
 const WORD_MOOD = new Map<string, Scored>();
@@ -171,6 +206,11 @@ const TITLE_HINTS: Record<string, Scored> = {
   peace: "calm", calm: "calm", sleep: "calm", morning: "calm", lullaby: "calm",
   dance: "energetic", party: "energetic", tonight: "energetic", fire: "energetic", run: "energetic",
   fight: "aggressive", war: "aggressive", blood: "aggressive", kill: "aggressive", rage: "aggressive",
+  vampire: "gothic", dark: "gothic", midnight: "gothic", sin: "gothic", gothic: "gothic", immortal: "gothic",
+  ghost: "haunted", haunted: "haunted", grave: "haunted", nightmare: "haunted", shadows: "haunted",
+  liar: "heartbreak", toxic: "heartbreak", cheater: "heartbreak", karma: "heartbreak", ex: "heartbreak",
+  champion: "triumphant", king: "triumphant", crown: "triumphant", legend: "triumphant", victory: "triumphant",
+  rise: "triumphant", glory: "triumphant",
 };
 
 const TITLE_WEIGHT = 0.2;
@@ -191,18 +231,15 @@ const LYRIC_CAP = 3;
 /** Weight of the album art component next to the lyric component. */
 const ART_WEIGHT = 0.5;
 
-/** With lyrics: best score must reach this, and lead the runner-up by MARGIN. */
-const LYRIC_MIN = 0.25;
-const LYRIC_MARGIN = 0.05;
-/** Art only (no, instrumental or inconclusive lyrics): art alone is a weaker signal. */
-const ART_MIN = 0.35;
-const ART_MARGIN = 0.08;
 
 const clamp = (v: number, min: number, max: number): number => Math.min(max, Math.max(min, v));
 const unit = (v: number): number => clamp(v, 0, 1);
 
 function zeroScores(): Record<Scored, number> {
-  return { romantic: 0, freaky: 0, melancholy: 0, calm: 0, energetic: 0, aggressive: 0, dreamy: 0 };
+  return {
+    romantic: 0, freaky: 0, melancholy: 0, calm: 0, energetic: 0, aggressive: 0, dreamy: 0,
+    gothic: 0, haunted: 0, heartbreak: 0, triumphant: 0,
+  };
 }
 
 /** Lowercase ASCII tokens of one line. Apostrophes are dropped so "don't" becomes "dont". */
@@ -261,17 +298,24 @@ function artComponent(art: ArtStats): Record<Scored, number> {
   const warmth = unit(warm);
   const cool = unit(-warm);
   const dark = unit((0.45 - lum) / 0.45);
+  const veryDark = unit((0.22 - lum) / 0.18);
   const light = unit((lum - 0.45) / 0.3);
   const bright = unit((lum - 0.5) / 0.3);
   const lowSat = unit((0.35 - sat) / 0.35);
   const highSat = unit((sat - 0.3) / 0.4);
   const midLight = 1 - unit(Math.abs(lum - 0.55) / 0.3);
   return {
-    // Dark and desaturated reads as melancholy. Dark and saturated reads as aggressive.
-    melancholy: dark * (0.6 + 0.4 * lowSat),
+    // Dark and desaturated reads as melancholy; near-black hands over to gothic (warm) or haunted (cold).
+    melancholy: dark * (1 - 0.6 * veryDark) * (0.6 + 0.4 * lowSat) * (1 - 0.4 * warmth),
+    gothic: veryDark * (0.4 + 0.6 * warmth) * (1 - 0.5 * highSat),
+    haunted: 1.2 * veryDark * (0.3 + 0.7 * cool) * (0.5 + 0.5 * lowSat),
+    // Dark and saturated reads as aggressive.
     aggressive: dark * (0.25 + 0.75 * highSat) * (1 - 0.4 * warmth),
-    // Bright and saturated reads as energetic.
-    energetic: bright * highSat,
+    // Bright and saturated reads as energetic; bright, saturated and warm (gold) as triumphant.
+    energetic: bright * highSat * (1 - 0.5 * warmth),
+    triumphant: bright * highSat * warmth,
+    // Heartbreak has no color signature; it comes from lyrics and title only.
+    heartbreak: 0,
     // Warm and mid-light reads as romantic. Dark, warm and saturated (red-lit night covers) reads as freaky.
     romantic: warmth * midLight,
     freaky: dark * warmth * (0.6 + 0.4 * highSat),
@@ -294,9 +338,9 @@ function titleComponent(track: Track | null): Record<Scored, number> {
 
 /**
  * Infers the song's mood from lyrics + art. Pure and deterministic.
- * With usable lyrics: lexicon density + 0.5 x art + title boosts, thresholds LYRIC_MIN / LYRIC_MARGIN.
- * Instrumental, missing or very short lyrics: art + title only, thresholds ART_MIN / ART_MARGIN.
- * Returns "neutral" when the best score is weak or too close to the runner-up.
+ * With usable lyrics: lexicon density + 0.5 x art + title boosts. Instrumental, missing or very short
+ * lyrics: art + title only. Every song with any signal gets its closest mood (ties go to LEXICON order);
+ * "neutral" only when there is no signal at all.
  */
 export function inferMood(lyrics: Lyrics | null, art: ArtStats | null, track: Track | null): Mood {
   const lyricData = lyrics && !lyrics.instrumental ? lyricComponent(lyrics) : null;
@@ -315,11 +359,5 @@ export function inferMood(lyrics: Lyrics | null, art: ArtStats | null, track: Tr
     .sort((a, b) => b.score - a.score);
 
   const best = ranked[0];
-  const second = ranked[1];
-  if (!best || !second) return "neutral";
-  const min = useLyrics ? LYRIC_MIN : ART_MIN;
-  const margin = useLyrics ? LYRIC_MARGIN : ART_MARGIN;
-  if (best.score >= min && best.score - second.score >= margin) return best.mood;
-  // Lyrics inconclusive: let the album art decide on its own.
-  return useLyrics ? inferMood(null, art, track) : "neutral";
+  return best && best.score > 0 ? best.mood : "neutral";
 }

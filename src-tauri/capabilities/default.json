@@ -17,8 +17,6 @@
     "core:window:allow-monitor-from-point",
     "core:window:allow-scale-factor",
     "core:event:default",
-    "dialog:default",
-    "opener:default",
     {
       "identifier": "http:default",
       "allow": [

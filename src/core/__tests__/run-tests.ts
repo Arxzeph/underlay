@@ -5,6 +5,7 @@ import { cleanTitle, normalize, primaryArtist } from "../clean-title";
 import { censorScore } from "../lrclib";
 import { parseLrc, plainToLines } from "../lrc-parser";
 import { SLEW_MS, fillFrame, findActiveIndex, positionAt, reconcilePlayback, type TimedPlayback } from "../sync";
+import { DEFAULT_SETTINGS, parseSettings } from "../../settings";
 
 // Node's global process, declared locally because tsconfig has no node types.
 declare const process: { exitCode: number | undefined };
@@ -332,6 +333,14 @@ test("lrclib: censorScore counts clean-edit marks, not normal hyphens", () => {
   eq(censorScore("mad as f-\nI give her d- when she acting up"), 2);
   eq(censorScore("f**k that, sh*t, [ __ ] off"), 3);
   eq(censorScore("mad as fuck\nwell-known twenty-one"), 0);
+});
+
+test("settings: old default mood fonts upgrade, custom picks stay", () => {
+  const saved = { font: { mood: { fonts: { romantic: "Pinyon Script", calm: "Instrument Serif", dreamy: "Anton" } } } };
+  const fonts = parseSettings(JSON.stringify(saved)).font.mood.fonts;
+  eq(fonts.romantic, DEFAULT_SETTINGS.font.mood.fonts.romantic);
+  eq(fonts.calm, DEFAULT_SETTINGS.font.mood.fonts.calm);
+  eq(fonts.dreamy, "Anton");
 });
 
 let passed = 0;

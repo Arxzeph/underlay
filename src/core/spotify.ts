@@ -22,7 +22,7 @@ export type NowPlayingResult =
   | { kind: "error"; message: string };
 
 /** Access token from Rust, or null when logged out. Rejects on IPC failure. */
-export async function getAccessToken(clientId: string): Promise<string | null> {
+async function getAccessToken(clientId: string): Promise<string | null> {
   return call("spotify_token", { clientId });
 }
 
@@ -77,7 +77,7 @@ function mapTrack(item: Record<string, unknown>): Track | null {
 }
 
 /** Maps a currently-playing response body. Non-track items yield null. */
-export function parseNowPlaying(body: unknown): NowPlayingSample | null {
+function parseNowPlaying(body: unknown): NowPlayingSample | null {
   if (!isRecord(body) || body.currently_playing_type !== "track") return null;
   if (!isRecord(body.item)) return null;
   const track = mapTrack(body.item);
