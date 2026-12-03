@@ -62,3 +62,210 @@
   font-weight: 700;
   src: url("@fontsource/noto-nastaliq-urdu/files/noto-nastaliq-urdu-arabic-700-normal.woff2") format('woff2');
 }
+
+/* cinzel-decorative-latin-400-normal */
+@font-face {
+  font-family: 'Cinzel Decorative';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/cinzel-decorative/files/cinzel-decorative-latin-400-normal.woff2") format('woff2');
+}
+
+/* cinzel-decorative-latin-700-normal */
+@font-face {
+  font-family: 'Cinzel Decorative';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/cinzel-decorative/files/cinzel-decorative-latin-700-normal.woff2") format('woff2');
+}
+
+/* cinzel-decorative-latin-900-normal */
+@font-face {
+  font-family: 'Cinzel Decorative';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 900;
+  src: url("@fontsource/cinzel-decorative/files/cinzel-decorative-latin-900-normal.woff2") format('woff2');
+}
+
+/* cinzel-decorative-latin-ext-400-normal */
+@font-face {
+  font-family: 'Cinzel Decorative';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/cinzel-decorative/files/cinzel-decorative-latin-ext-400-normal.woff2") format('woff2');
+}
+
+/* cinzel-decorative-latin-ext-700-normal */
+@font-face {
+  font-family: 'Cinzel Decorative';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/cinzel-decorative/files/cinzel-decorative-latin-ext-700-normal.woff2") format('woff2');
+}
+
+/* cinzel-decorative-latin-ext-900-normal */
+@font-face {
+  font-family: 'Cinzel Decorative';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 900;
+  src: url("@fontsource/cinzel-decorative/files/cinzel-decorative-latin-ext-900-normal.woff2") format('woff2');
+}
+
+/* im-fell-english-latin-400-italic */
+@font-face {
+  font-family: 'IM Fell English';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/im-fell-english/files/im-fell-english-latin-400-italic.woff2") format('woff2');
+}
+
+/* im-fell-english-latin-400-normal */
+@font-face {
+  font-family: 'IM Fell English';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/im-fell-english/files/im-fell-english-latin-400-normal.woff2") format('woff2');
+}
+
+/* pinyon-script-latin-400-normal */
+@font-face {
+  font-family: 'Pinyon Script';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/pinyon-script/files/pinyon-script-latin-400-normal.woff2") format('woff2');
+}
+
+/* pinyon-script-latin-ext-400-normal */
+@font-face {
+  font-family: 'Pinyon Script';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/pinyon-script/files/pinyon-script-latin-ext-400-normal.woff2") format('woff2');
+}
+
+/* abril-fatface-latin-400-normal */
+@font-face {
+  font-family: 'Abril Fatface';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/abril-fatface/files/abril-fatface-latin-400-normal.woff2") format('woff2');
+}
+
+/* abril-fatface-latin-ext-400-normal */
+@font-face {
+  font-family: 'Abril Fatface';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/abril-fatface/files/abril-fatface-latin-ext-400-normal.woff2") format('woff2');
+}
+
+/* special-elite-latin-400-normal */
+@font-face {
+  font-family: 'Special Elite';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/special-elite/files/special-elite-latin-400-normal.woff2") format('woff2');
+}
+
+/* special-elite-latin-ext-400-normal */
+@font-face {
+  font-family: 'Special Elite';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/special-elite/files/special-elite-latin-ext-400-normal.woff2") format('woff2');
+}
+
+/* italiana-latin-400-normal */
+@font-face {
+  font-family: 'Italiana';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/italiana/files/italiana-latin-400-normal.woff2") format('woff2');
+}
+
+/* poiret-one-latin-400-normal */
+@font-face {
+  font-family: 'Poiret One';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/poiret-one/files/poiret-one-latin-400-normal.woff2") format('woff2');
+}
+
+/* poiret-one-latin-ext-400-normal */
+@font-face {
+  font-family: 'Poiret One';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/poiret-one/files/poiret-one-latin-ext-400-normal.woff2") format('woff2');
+}
+
+/* bungee-latin-400-normal */
+@font-face {
+  font-family: 'Bungee';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/bungee/files/bungee-latin-400-normal.woff2") format('woff2');
+}
+
+/* bungee-latin-ext-400-normal */
+@font-face {
+  font-family: 'Bungee';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/bungee/files/bungee-latin-ext-400-normal.woff2") format('woff2');
+}
+
+/* pirata-one-latin-400-normal */
+@font-face {
+  font-family: 'Pirata One';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/pirata-one/files/pirata-one-latin-400-normal.woff2") format('woff2');
+}
+
+/* pirata-one-latin-ext-400-normal */
+@font-face {
+  font-family: 'Pirata One';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/pirata-one/files/pirata-one-latin-ext-400-normal.woff2") format('woff2');
+}
+
+/* uncial-antiqua-latin-400-normal */
+@font-face {
+  font-family: 'Uncial Antiqua';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/uncial-antiqua/files/uncial-antiqua-latin-400-normal.woff2") format('woff2');
+}
+
+/* uncial-antiqua-latin-ext-400-normal */
+@font-face {
+  font-family: 'Uncial Antiqua';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/uncial-antiqua/files/uncial-antiqua-latin-ext-400-normal.woff2") format('woff2');
+}

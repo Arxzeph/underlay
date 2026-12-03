@@ -152,9 +152,21 @@ export type ScreenSide = "left" | "center" | "right";
 
 /**
  * Song mood, inferred locally from lyric sentiment + album art colors (Spotify's audio-features
- * API is closed to new apps). "neutral" means no confident signal.
+ * API is closed to new apps). "neutral" means no signal at all (nothing playing, no lyrics or art).
  */
-export type Mood = "neutral" | "calm" | "melancholy" | "romantic" | "freaky" | "energetic" | "aggressive" | "dreamy";
+export type Mood =
+  | "neutral"
+  | "calm"
+  | "melancholy"
+  | "romantic"
+  | "freaky"
+  | "energetic"
+  | "aggressive"
+  | "dreamy"
+  | "gothic"
+  | "haunted"
+  | "heartbreak"
+  | "triumphant";
 export type TransitionType = "none" | "fade" | "slide" | "scale" | "blur";
 export type Easing = "linear" | "ease" | "ease-out" | "ease-in-out" | "spring";
 

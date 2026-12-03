@@ -106,10 +106,11 @@ test("violent lyrics -> aggressive", () => {
   eq(inferMood(lyricsOf(VIOLENT), null, TRACK), "aggressive");
 });
 
-test("weak mixed signal -> neutral", () => {
-  // Equal sad and romantic hits (2 each) over the same word count: a tie, so neutral.
+test("weak mixed signal still picks a mood", () => {
+  // Equal sad and romantic hits (2 each): a tie, settled by lexicon order, never neutral.
   const tied = ["Tears and pain", "Baby and heart", ...NEUTRAL_TEXT];
-  eq(inferMood(lyricsOf(tied), null, TRACK), "neutral");
+  const mood = inferMood(lyricsOf(tied), null, TRACK);
+  eq(mood === "romantic" || mood === "melancholy", true, `got ${mood}`);
 });
 
 test("no lyric hits and no art -> neutral", () => {
@@ -167,8 +168,57 @@ test("art only: dark and desaturated -> melancholy", () => {
   eq(inferMood(null, DARK_DESATURATED, TRACK), "melancholy");
 });
 
-test("art only: mid grey -> neutral", () => {
-  eq(inferMood(null, MID_GREY, TRACK), "neutral");
+test("art only: mid grey still picks the nearest mood", () => {
+  eq(inferMood(null, MID_GREY, TRACK) !== "neutral", true);
+});
+
+test("vampire lyrics -> gothic", () => {
+  const lines = [
+    "Sink your fangs into my veins tonight",
+    "Immortal sinner in the cathedral dark",
+    "Crimson wine and candles, my damned soul",
+    "Eternal thirst beneath the midnight roses",
+  ];
+  eq(inferMood(lyricsOf(lines), null, TRACK), "gothic");
+});
+
+test("ghost lyrics -> haunted", () => {
+  const lines = [
+    "There's a ghost in the hallway, whispers in the walls",
+    "Shadows creeping from the graveyard",
+    "Buried bones and a phantom in my nightmares",
+    "Something eerie in the hollow house",
+  ];
+  eq(inferMood(lyricsOf(lines), null, TRACK), "haunted");
+});
+
+test("betrayal lyrics -> heartbreak, not melancholy", () => {
+  const lines = [
+    "You're a liar, you cheated, you played me",
+    "Don't say sorry, I don't trust your promises",
+    "Toxic ex, karma's coming, you deserve it",
+    "All those lies were a mistake",
+  ];
+  eq(inferMood(lyricsOf(lines), null, TRACK), "heartbreak");
+});
+
+test("anthem lyrics -> triumphant", () => {
+  const lines = [
+    "We rise like champions, the crown is ours",
+    "Legends never die, the king takes the throne",
+    "Victory and glory, unstoppable army",
+    "Fearless warriors, golden destiny",
+  ];
+  eq(inferMood(lyricsOf(lines), null, TRACK), "triumphant");
+});
+
+test("art only: warm near-black -> gothic, cold near-black -> haunted", () => {
+  eq(inferMood(null, { luminance: 0.08, saturation: 0.2, warmth: 0.6 }, TRACK), "gothic");
+  eq(inferMood(null, { luminance: 0.08, saturation: 0.15, warmth: -0.7 }, TRACK), "haunted");
+});
+
+test("art only: bright warm gold -> triumphant", () => {
+  eq(inferMood(null, { luminance: 0.7, saturation: 0.8, warmth: 0.9 }, TRACK), "triumphant");
 });
 
 test("title keywords add a small weight when lyrics are neutral", () => {

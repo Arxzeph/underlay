@@ -14,13 +14,17 @@ export const DEFAULT_SETTINGS: Settings = {
       enabled: false,
       // Bundled families (src/ui/fonts/index.ts BUNDLED_FONTS).
       fonts: {
-        calm: "Instrument Serif",
-        melancholy: "Fraunces Variable",
-        romantic: "Playfair Display Variable",
-        energetic: "Space Grotesk Variable",
-        aggressive: "Anton",
-        dreamy: "Syne Variable",
-        freaky: "Bodoni Moda Variable",
+        calm: "Italiana",
+        melancholy: "Caveat Variable",
+        romantic: "Pinyon Script",
+        energetic: "Bungee",
+        aggressive: "Pirata One",
+        dreamy: "Poiret One",
+        freaky: "Abril Fatface",
+        gothic: "Cinzel Decorative",
+        haunted: "IM Fell English",
+        heartbreak: "Special Elite",
+        triumphant: "Uncial Antiqua",
       },
     },
   },
@@ -67,10 +71,26 @@ export function mergeDeep<T>(base: T, patch: unknown): T {
   return out as T;
 }
 
+/** Mood fonts that shipped as defaults before the display-font set; still-untouched ones are upgraded. */
+const OLD_MOOD_FONTS: Partial<Settings["font"]["mood"]["fonts"]> = {
+  calm: "Instrument Serif",
+  melancholy: "Fraunces Variable",
+  romantic: "Playfair Display Variable",
+  energetic: "Space Grotesk Variable",
+  aggressive: "Anton",
+  dreamy: "Syne Variable",
+  freaky: "Bodoni Moda Variable",
+};
+
 export function parseSettings(json: string | null): Settings {
   if (!json) return structuredClone(DEFAULT_SETTINGS);
   try {
-    return mergeDeep(structuredClone(DEFAULT_SETTINGS), JSON.parse(json));
+    const s = mergeDeep(structuredClone(DEFAULT_SETTINGS), JSON.parse(json));
+    const fonts = s.font.mood.fonts;
+    for (const m of Object.keys(OLD_MOOD_FONTS) as (keyof typeof fonts)[]) {
+      if (fonts[m] === OLD_MOOD_FONTS[m]) fonts[m] = DEFAULT_SETTINGS.font.mood.fonts[m];
+    }
+    return s;
   } catch {
     return structuredClone(DEFAULT_SETTINGS);
   }
